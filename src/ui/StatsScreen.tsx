@@ -7,6 +7,7 @@ import { approachTip, puttingTip, shortGameTip, statsView, teeTip, type StatsVie
 import { benchmarkFor, hcpLabel, playsLike, playsLikeLabel } from '../data/benchmarks'
 import { shortDate } from './Insights'
 import { ShareWithCoach } from './CoachShare'
+import { PracticeLink } from './PracticeScreen'
 import { CardIcon, ChipIcon, FlagIcon, PuttIcon, TeeIcon } from './GolfIcons'
 import { DistanceBars, FairwayGraphic, GreenGraphic, PuttingGraphic, Ring, TipBox, TrendLine } from './StatsCharts'
 
@@ -288,6 +289,7 @@ function TeeTab({ s, v, index }: { s: Summary; v: StatsView; index: number }) {
         <Mini label="Tee shots" value={signed(gap == null ? null : -gap)} sub="shots vs typical" tone={gap == null ? '' : gap <= 0 ? 'good' : 'bad'} />
         <Mini label={`Typical ${hcpLabel(index)}`} value={pct(b.fairways)} sub="fairways" />
       </div>
+      <PracticeLink area="long" s={s} />
     </section>
   )
 }
@@ -322,6 +324,7 @@ function ApproachTab({ s, v, index }: { s: Summary; v: StatsView; index: number 
         <Mini label="Approach" value={signed(gap == null ? null : -gap)} sub="shots vs typical" tone={gap == null ? '' : gap <= 0 ? 'good' : 'bad'} />
         <Mini label={`Typical ${hcpLabel(index)}`} value={pct(b.gir)} sub="greens" />
       </div>
+      <PracticeLink area="approach" s={s} />
     </section>
   )
 }
