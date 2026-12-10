@@ -1,6 +1,6 @@
 import { backend, localBackend } from './backend'
-import { assemble, type StoredPlayer } from './round'
-import { myPlayerIn, recentRounds, type Profile } from './profile'
+import { assemble, write, type StoredPlayer } from './round'
+import { myPlayerIn, recentRounds, removeRecent, type Profile } from './profile'
 import { playingHandicap } from '../engine/handicap'
 import { stablefordPoints } from '../engine/games'
 import { moneyTotals, roundResults } from '../engine/settle'
@@ -20,6 +20,20 @@ export interface MyRound {
   games: string
 }
 
+const hiddenKey = (profileId: string) => `hidden|${profileId}`
+
+/** True while some holes of the round still have no score for this player. */
+export const isUnfinished = (m: MyRound) => m.facts.holesPlayed < m.round.course.holes.length
+
+/**
+ * Delete a round from this player's rounds and stats. Other players in the round keep their copy,
+ * so it is marked hidden for this player only, which also syncs to their other phones.
+ */
+export async function deleteMyRound(code: string, profileId: string) {
+  removeRecent(code)
+  await write(code, hiddenKey(profileId), true)
+}
+
 /** Every round this player has been in, newest first, from this phone and the server. */
 export async function loadMyRounds(profile: Profile): Promise<MyRound[]> {
   let codes = recentRounds().map((r) => r.code)
@@ -32,6 +46,7 @@ export async function loadMyRounds(profile: Profile): Promise<MyRound[]> {
   for (const code of codes) {
     let e = await localBackend.load(code)
     if (backend.kind !== 'local') e = (await backend.load(code).catch(() => null)) ?? e
+    if (e?.[hiddenKey(profile.id)]) continue
     const round = e ? assemble(code, e) : null
     if (!round) continue
     const pid = (round.players as StoredPlayer[]).find((p) => p.profileId === profile.id)?.id ?? myPlayerIn(code)

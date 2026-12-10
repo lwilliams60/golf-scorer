@@ -2,11 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { type Profile } from '../store/profile'
 import { backend } from '../store/backend'
-import { loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
+import { deleteMyRound, isUnfinished, loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { focusAreas, summarise } from '../engine/stats'
 import { mantraFor } from '../data/mantras'
 import { FocusList, KeyStats, money, shortDate } from './Insights'
-
 
 function greeting() {
   const h = new Date().getHours()
@@ -15,6 +14,12 @@ function greeting() {
 
 export function HomeScreen({ profile }: { profile: Profile }) {
   const [mine, setMine] = useState<MyRound[] | null>(null)
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const remove = async (code: string) => {
+    setConfirming(null)
+    setMine((list) => (list ?? []).filter((m) => m.round.code !== code))
+    await deleteMyRound(code, profile.id)
+  }
   useEffect(() => {
     loadMyRounds(profile).then(setMine)
   }, [profile])
@@ -59,8 +64,8 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           <section className="card">
             <strong>Your stats start here</strong>
             <p className="muted" style={{ marginBottom: 0 }}>
-              Play a round and log a few taps per hole: tee shot, approach, first putt and putts. Your snapshot, strokes gained and what to work on will
-              appear here.
+              Play a round and log a few taps per hole: tee shot, approach, first putt and putts. Your snapshot, strokes gained and what to work on will appear
+              here.
             </p>
           </section>
         )}
@@ -85,25 +90,48 @@ export function HomeScreen({ profile }: { profile: Profile }) {
                 <h2>Recent rounds</h2>
               </div>
               {mine!.slice(0, 5).map((m) => (
-                <button className="rrow" key={m.round.code} onClick={() => go(`round/${m.round.code}`)}>
-                  <span>
-                    <strong>{m.round.course.name}</strong>
-                    <span className="muted small">
-                      {shortDate(m.round.date)}
-                      {m.games ? ` · ${m.games}` : ''}
+                <div className="rrowwrap" key={m.round.code}>
+                  <button className="rrow" onClick={() => go(`round/${m.round.code}`)}>
+                    <span>
+                      <strong>{m.round.course.name}</strong>
+                      <span className="muted small">
+                        {shortDate(m.round.date)}
+                        {m.games ? ` · ${m.games}` : ''}
+                      </span>
                     </span>
-                  </span>
-                  <span>
-                    <strong style={{ fontSize: 17 }}>
-                      {m.facts.gross}
-                      {m.facts.holesPlayed < 18 ? ` (${m.facts.holesPlayed})` : ''}
-                    </strong>
-                    <span className={`small ${m.money > 0.001 ? 'good' : m.money < -0.001 ? 'bad' : 'muted'}`}>
-                      {m.points} pts
-                      {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
+                    <span>
+                      <strong style={{ fontSize: 17 }}>
+                        {m.facts.gross}
+                        {m.facts.holesPlayed < 18 ? ` (${m.facts.holesPlayed})` : ''}
+                      </strong>
+                      <span className={`small ${m.money > 0.001 ? 'good' : m.money < -0.001 ? 'bad' : 'muted'}`}>
+                        {m.points} pts
+                        {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  {isUnfinished(m) &&
+                    (confirming === m.round.code ? (
+                      <div className="rdelete confirm">
+                        <span className="small">Delete this unfinished round from your rounds and stats?</span>
+                        <span>
+                          <button className="linkbtn" onClick={() => setConfirming(null)}>
+                            Keep
+                          </button>
+                          <button className="linkbtn bad" onClick={() => remove(m.round.code)}>
+                            Delete
+                          </button>
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="rdelete">
+                        <span className="muted small">Unfinished</span>
+                        <button className="linkbtn" onClick={() => setConfirming(m.round.code)}>
+                          Delete round
+                        </button>
+                      </div>
+                    ))}
+                </div>
               ))}
             </section>
           </>
