@@ -6,6 +6,7 @@ import { deleteMyRound, isUnfinished, loadMyRounds, SNAPSHOT, type MyRound } fro
 import { focusAreas, summarise } from '../engine/stats'
 import { mantraFor } from '../data/mantras'
 import { FocusList, KeyStats, money, shortDate } from './Insights'
+import { SwipeRow } from './SwipeRow'
 
 function greeting() {
   const h = new Date().getHours()
@@ -14,9 +15,9 @@ function greeting() {
 
 export function HomeScreen({ profile }: { profile: Profile }) {
   const [mine, setMine] = useState<MyRound[] | null>(null)
-  const [confirming, setConfirming] = useState<string | null>(null)
+  const [swiped, setSwiped] = useState<string | null>(null)
   const remove = async (code: string) => {
-    setConfirming(null)
+    setSwiped(null)
     setMine((list) => (list ?? []).filter((m) => m.round.code !== code))
     await deleteMyRound(code, profile.id)
   }
@@ -89,9 +90,9 @@ export function HomeScreen({ profile }: { profile: Profile }) {
               <div className="sechead">
                 <h2>Recent rounds</h2>
               </div>
-              {mine!.slice(0, 5).map((m) => (
-                <div className="rrowwrap" key={m.round.code}>
-                  <button className="rrow" onClick={() => go(`round/${m.round.code}`)}>
+              {mine!.slice(0, 5).map((m) => {
+                const row = (
+                  <>
                     <span>
                       <strong>{m.round.course.name}</strong>
                       <span className="muted small">
@@ -109,30 +110,26 @@ export function HomeScreen({ profile }: { profile: Profile }) {
                         {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
                       </span>
                     </span>
+                  </>
+                )
+                return isUnfinished(m) ? (
+                  <SwipeRow
+                    key={m.round.code}
+                    label={`unfinished round at ${m.round.course.name}`}
+                    open={swiped === m.round.code}
+                    onOpenChange={(o) => setSwiped(o ? m.round.code : null)}
+                    onOpen={() => go(`round/${m.round.code}`)}
+                    onDelete={() => remove(m.round.code)}
+                  >
+                    {row}
+                  </SwipeRow>
+                ) : (
+                  <button className="rrow" key={m.round.code} onClick={() => go(`round/${m.round.code}`)}>
+                    {row}
                   </button>
-                  {isUnfinished(m) &&
-                    (confirming === m.round.code ? (
-                      <div className="rdelete confirm">
-                        <span className="small">Delete this unfinished round from your rounds and stats?</span>
-                        <span>
-                          <button className="linkbtn" onClick={() => setConfirming(null)}>
-                            Keep
-                          </button>
-                          <button className="linkbtn bad" onClick={() => remove(m.round.code)}>
-                            Delete
-                          </button>
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="rdelete">
-                        <span className="muted small">Unfinished</span>
-                        <button className="linkbtn" onClick={() => setConfirming(m.round.code)}>
-                          Delete round
-                        </button>
-                      </div>
-                    ))}
-                </div>
-              ))}
+                )
+              })}
+              {mine!.slice(0, 5).some(isUnfinished) && <p className="muted small swipehint">Swipe left on an unfinished round to delete it.</p>}
             </section>
           </>
         )}
