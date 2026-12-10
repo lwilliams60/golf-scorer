@@ -47,3 +47,6 @@ export function addRecent(code: string) {
   list.unshift({ code, at: Date.now() })
   put(RECENT, list.slice(0, 50))
 }
+export function removeRecent(code: string) {
+  put(RECENT, recentRounds().filter((r) => r.code !== code))
+}

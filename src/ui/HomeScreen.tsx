@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { type Profile } from '../store/profile'
 import { backend } from '../store/backend'
-import { loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
+import { deleteMyRound, isUnfinished, loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { focusAreas, summarise } from '../engine/stats'
 import { mantraFor } from '../data/mantras'
 import { FocusList, KeyStats, money, shortDate } from './Insights'
-
+import { SwipeRow } from './SwipeRow'
 
 function greeting() {
   const h = new Date().getHours()
@@ -15,6 +15,12 @@ function greeting() {
 
 export function HomeScreen({ profile }: { profile: Profile }) {
   const [mine, setMine] = useState<MyRound[] | null>(null)
+  const [swiped, setSwiped] = useState<string | null>(null)
+  const remove = async (code: string) => {
+    setSwiped(null)
+    setMine((list) => (list ?? []).filter((m) => m.round.code !== code))
+    await deleteMyRound(code, profile.id)
+  }
   useEffect(() => {
     loadMyRounds(profile).then(setMine)
   }, [profile])
@@ -59,8 +65,8 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           <section className="card">
             <strong>Your stats start here</strong>
             <p className="muted" style={{ marginBottom: 0 }}>
-              Play a round and log a few taps per hole: tee shot, approach, first putt and putts. Your snapshot, strokes gained and what to work on will
-              appear here.
+              Play a round and log a few taps per hole: tee shot, approach, first putt and putts. Your snapshot, strokes gained and what to work on will appear
+              here.
             </p>
           </section>
         )}
@@ -84,27 +90,46 @@ export function HomeScreen({ profile }: { profile: Profile }) {
               <div className="sechead">
                 <h2>Recent rounds</h2>
               </div>
-              {mine!.slice(0, 5).map((m) => (
-                <button className="rrow" key={m.round.code} onClick={() => go(`round/${m.round.code}`)}>
-                  <span>
-                    <strong>{m.round.course.name}</strong>
-                    <span className="muted small">
-                      {shortDate(m.round.date)}
-                      {m.games ? ` · ${m.games}` : ''}
+              {mine!.slice(0, 5).map((m) => {
+                const row = (
+                  <>
+                    <span>
+                      <strong>{m.round.course.name}</strong>
+                      <span className="muted small">
+                        {shortDate(m.round.date)}
+                        {m.games ? ` · ${m.games}` : ''}
+                      </span>
                     </span>
-                  </span>
-                  <span>
-                    <strong style={{ fontSize: 17 }}>
-                      {m.facts.gross}
-                      {m.facts.holesPlayed < 18 ? ` (${m.facts.holesPlayed})` : ''}
-                    </strong>
-                    <span className={`small ${m.money > 0.001 ? 'good' : m.money < -0.001 ? 'bad' : 'muted'}`}>
-                      {m.points} pts
-                      {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
+                    <span>
+                      <strong style={{ fontSize: 17 }}>
+                        {m.facts.gross}
+                        {m.facts.holesPlayed < 18 ? ` (${m.facts.holesPlayed})` : ''}
+                      </strong>
+                      <span className={`small ${m.money > 0.001 ? 'good' : m.money < -0.001 ? 'bad' : 'muted'}`}>
+                        {m.points} pts
+                        {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              ))}
+                  </>
+                )
+                return isUnfinished(m) ? (
+                  <SwipeRow
+                    key={m.round.code}
+                    label={`unfinished round at ${m.round.course.name}`}
+                    open={swiped === m.round.code}
+                    onOpenChange={(o) => setSwiped(o ? m.round.code : null)}
+                    onOpen={() => go(`round/${m.round.code}`)}
+                    onDelete={() => remove(m.round.code)}
+                  >
+                    {row}
+                  </SwipeRow>
+                ) : (
+                  <button className="rrow" key={m.round.code} onClick={() => go(`round/${m.round.code}`)}>
+                    {row}
+                  </button>
+                )
+              })}
+              {mine!.slice(0, 5).some(isUnfinished) && <p className="muted small swipehint">Swipe left on an unfinished round to delete it.</p>}
             </section>
           </>
         )}
