@@ -4,7 +4,6 @@ import { type Profile } from '../store/profile'
 import { backend } from '../store/backend'
 import { deleteMyRound, isUnfinished, loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { focusAreas, summarise } from '../engine/stats'
-import { mantraFor } from '../data/mantras'
 import { FocusList, KeyStats, money, shortDate } from './Insights'
 import { SwipeRow } from './SwipeRow'
 
@@ -22,7 +21,9 @@ export function HomeScreen({ profile }: { profile: Profile }) {
     await deleteMyRound(code, profile.id)
   }
   useEffect(() => {
-    loadMyRounds(profile).then(setMine)
+    loadMyRounds(profile)
+      .then(setMine)
+      .catch(() => setMine([]))
   }, [profile])
 
   const last = useMemo(() => (mine ?? []).slice(0, SNAPSHOT), [mine])
@@ -56,11 +57,6 @@ export function HomeScreen({ profile }: { profile: Profile }) {
         </button>
       </header>
       <main className="pad stack withdock">
-        <section className="card mantra">
-          <span className="eyebrow">Today's mantra</span>
-          <p>{mantraFor()}</p>
-        </section>
-
         {mine && mine.length === 0 && (
           <section className="card">
             <strong>Your stats start here</strong>

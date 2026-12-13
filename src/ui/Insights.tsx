@@ -59,7 +59,7 @@ export function SgBars({ s }: { s: Summary }) {
             <span>{label}</span>
             <div className="sgtrack">
               {v != null && (
-                <div className="sgbar" style={{ left: v >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? 'var(--accent)' : 'var(--bad)' }} />
+                <div className="sgbar" style={{ left: v >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? 'var(--up)' : 'var(--bad)' }} />
               )}
             </div>
             <span className={`sgval ${tone}`}>{v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`}</span>
@@ -223,7 +223,7 @@ export function KeyStats({ s, index }: { s: Summary; index: number }) {
         </div>
       ))}
       <span className="muted small benchnote">
-        Green means you're beating a typical {hcpLabel(index)}, amber means there's room to grow. Typical figures: {BENCHMARK_SOURCE}.
+        Lime means you're beating a typical {hcpLabel(index)}, coral means there's room to grow. Typical figures: {BENCHMARK_SOURCE}.
       </span>
     </div>
   )

@@ -12,8 +12,8 @@ export default defineConfig({
         name: 'Golf Scorer',
         short_name: 'Golf',
         description: 'Scores, stats and side games for your golf group',
-        theme_color: '#F6F2E7',
-        background_color: '#F6F2E7',
+        theme_color: '#132A1F',
+        background_color: '#132A1F',
         display: 'standalone',
         start_url: '/',
         icons: [

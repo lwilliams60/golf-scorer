@@ -4,6 +4,7 @@ import { courseHandicap, holePar, holeSI, playingHandicap, strokesOnHole, teeFor
 import { TeeSelect } from './TeeSelect'
 import { currentWolf } from '../engine/games'
 import { moneyTotals, roundResults, settle } from '../engine/settle'
+import { ShareCards } from './ShareCards'
 import type { ApproachBand, ApproachResult, HoleStats, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
 import { APPROACH_BANDS, approachBandLabel, holeFacts, PUTT_BANDS } from '../engine/stats'
 import { backend } from '../store/backend'
@@ -85,7 +86,7 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
       </div>
       {tab === 'card' && <Scorecard round={round} me={me} set={set} profile={profile} onFinish={() => openTab('summary')} />}
       {tab === 'board' && <Board round={round} onSummary={() => openTab('summary')} />}
-      {tab === 'summary' && <Summary round={round} onBack={() => openTab('card')} />}
+      {tab === 'summary' && <Summary round={round} me={me} onBack={() => openTab('card')} />}
       {tab === 'settle' && <Settle round={round} />}
       {tab === 'groups' && <GroupsPanel round={round} me={me} set={set} onBack={() => openTab('card')} />}
     </div>
@@ -639,7 +640,8 @@ function ScoreGrid({ round }: { round: Round }) {
   )
 }
 
-function Summary({ round, onBack }: { round: Round; onBack: () => void }) {
+function Summary({ round, me, onBack }: { round: Round; me: string; onBack: () => void }) {
+  const [sharing, setSharing] = useState(false)
   const results = useMemo(() => roundResults(round), [round])
   const totals = moneyTotals(results)
   const anyStake = round.games.some((g) => g.stake > 0)
@@ -654,6 +656,15 @@ function Summary({ round, onBack }: { round: Round; onBack: () => void }) {
       {missing.length > 0 && (
         <p className="small warn">Not everyone has finished yet, so these results may change. Still to come: {missing.map((m) => name(m.id)).join(', ')}.</p>
       )}
+      <button className="share-cta" onClick={() => setSharing(true)}>
+        <span className="share-cta-icon" aria-hidden="true">✦</span>
+        <span>
+          <strong>Share your round</strong>
+          <span className="muted small">Story cards for Instagram, Snapchat and Facebook</span>
+        </span>
+        <span aria-hidden="true">›</span>
+      </button>
+      {sharing && <ShareCards round={round} playerId={me} onClose={() => setSharing(false)} />}
       {results.map((res) => (
         <section className="result" key={res.game.id}>
           <h3>{res.title}</h3>
