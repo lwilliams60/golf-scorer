@@ -223,7 +223,7 @@ export function KeyStats({ s, index }: { s: Summary; index: number }) {
         </div>
       ))}
       <span className="muted small benchnote">
-        Green means you're beating a typical {hcpLabel(index)}, amber means there's room to grow. Typical figures: {BENCHMARK_SOURCE}.
+        Lime means you're beating a typical {hcpLabel(index)}, coral means there's room to grow. Typical figures: {BENCHMARK_SOURCE}.
       </span>
     </div>
   )

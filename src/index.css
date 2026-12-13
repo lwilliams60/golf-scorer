@@ -166,7 +166,6 @@ main .link { color: var(--accent); }
 .hello { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .hello strong { font: 700 20px var(--display); }
 .hello span { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mantra p { margin: 8px 0 0; font: 600 22px/1.3 var(--display); }
 .tiles3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .t3 { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .t3 .l { font-size: 12px; color: var(--muted); line-height: 1.3; }
@@ -235,9 +234,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .t3 .v.good { color: var(--up); }
 .t3 .v.bad { color: var(--bad); }
 
-/* Clubhouse look: illustrated mantra card and key stat tiles that show where you sit against your handicap. */
-.mantra { background: var(--card) url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 110' preserveAspectRatio='xMidYMax slice'><circle cx='352' cy='30' r='14' fill='%23F6D776'/><path d='M0 70 C80 45 150 63 230 53 S360 35 400 47 V110 H0Z' fill='%239CC47A'/><path d='M0 90 C90 70 170 85 260 75 S350 67 400 73 V110 H0Z' fill='%235E9A45'/><ellipse cx='300' cy='67' rx='34' ry='7' fill='%23B9DB8E'/><line x1='305' y1='67' x2='305' y2='27' stroke='%232B3A2B' stroke-width='2'/><path d='M305 27 L328 34 L305 41Z' fill='%23F2C230'/></svg>") bottom / 100% auto no-repeat; padding-bottom: 84px; }
-.mantra .eyebrow { color: var(--gold); }
+/* Clubhouse look: key stat tiles that show where you sit against your handicap. */
 .ks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ks .tile { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ks .tile.good { background: linear-gradient(160deg, var(--up-soft), var(--card) 55%); border-color: #4A6E4E; }
@@ -392,4 +389,4 @@ h1, .bigtitle, .hello strong { color: var(--ink); }
 .nav { color: var(--ink); }
 input::placeholder { color: #8E9A8C; }
 /* The font shorthand resets numeral style, so keep Playfair's figures lining (not old-style) everywhere. */
-.v, .big, .bignum, .holeno, .val, .amt, .code, .ks .v, .t3 .v, .mini .v, .tile .big, .shero .big, .stepper .val, .hello strong, .bigtitle, .mantra p, .avatar, h1, h2, h3, text { font-variant-numeric: lining-nums; }
+.v, .big, .bignum, .holeno, .val, .amt, .code, .ks .v, .t3 .v, .mini .v, .tile .big, .shero .big, .stepper .val, .hello strong, .bigtitle, .avatar, h1, h2, h3, text { font-variant-numeric: lining-nums; }
