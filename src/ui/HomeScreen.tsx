@@ -21,7 +21,9 @@ export function HomeScreen({ profile }: { profile: Profile }) {
     await deleteMyRound(code, profile.id)
   }
   useEffect(() => {
-    loadMyRounds(profile).then(setMine)
+    loadMyRounds(profile)
+      .then(setMine)
+      .catch(() => setMine([]))
   }, [profile])
 
   const last = useMemo(() => (mine ?? []).slice(0, SNAPSHOT), [mine])
