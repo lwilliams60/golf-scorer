@@ -230,10 +230,10 @@ export function DistanceBars({ s }: { s: Summary }) {
 export function Ring({ value, typical, good }: { value: number | null; typical: number; good: boolean | null }) {
   const r = 56
   const c = 2 * Math.PI * r
-  const color = good == null ? 'var(--muted)' : good ? 'var(--accent)' : 'var(--down)'
+  const color = good == null ? 'var(--muted)' : good ? 'var(--up)' : 'var(--down)'
   return (
     <svg viewBox="0 0 140 140" className="ring" aria-hidden="true">
-      <circle cx="70" cy="70" r={r} fill="none" stroke="#ECE5D3" strokeWidth="14" />
+      <circle cx="70" cy="70" r={r} fill="none" stroke="var(--card-2)" strokeWidth="14" />
       {value != null && <circle cx="70" cy="70" r={r} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${Math.max(0.01, value) * c} ${c}`} transform="rotate(-90 70 70)" />}
       <line x1="70" y1="4" x2="70" y2="22" transform={`rotate(${typical * 360} 70 70)`} stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" />
       <text x="70" y="78" textAnchor="middle" fontSize="26" fontWeight="800" fill="var(--ink)" fontFamily="var(--display)">

@@ -34,37 +34,63 @@ export async function deleteMyRound(code: string, profileId: string) {
   await write(code, hiddenKey(profileId), true)
 }
 
+/** Longest the home and stats screens wait on the server before showing what this phone has. */
+const SERVER_WAIT_MS = 8000
+
+/** Resolve with the fallback if the promise is slow or fails, so a stalled connection never leaves a screen loading. */
+function within<T>(p: Promise<T>, fallback: T, ms = SERVER_WAIT_MS): Promise<T> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(fallback), ms)
+    p.then(
+      (v) => {
+        clearTimeout(t)
+        resolve(v)
+      },
+      () => {
+        clearTimeout(t)
+        resolve(fallback)
+      },
+    )
+  })
+}
+
 /** Every round this player has been in, newest first, from this phone and the server. */
 export async function loadMyRounds(profile: Profile): Promise<MyRound[]> {
   let codes = recentRounds().map((r) => r.code)
-  try {
-    codes = [...new Set([...codes, ...(await backend.roundsFor(profile.id))])]
-  } catch {
-    /* offline: local only */
-  }
+  codes = [...new Set([...codes, ...(await within(backend.roundsFor(profile.id), [] as string[]))])]
   const out: MyRound[] = []
   for (const code of codes) {
-    let e = await localBackend.load(code)
-    if (backend.kind !== 'local') e = (await backend.load(code).catch(() => null)) ?? e
-    if (e?.[hiddenKey(profile.id)]) continue
-    const round = e ? assemble(code, e) : null
-    if (!round) continue
-    const pid = (round.players as StoredPlayer[]).find((p) => p.profileId === profile.id)?.id ?? myPlayerIn(code)
-    if (!pid || !round.players.some((p) => p.id === pid)) continue
-    const facts = roundFacts(round, pid)
-    if (facts.holesPlayed === 0) continue
-    const p = round.players.find((x) => x.id === pid)!
-    const allowance = round.games.find((g) => g.type === 'stableford')?.allowance ?? 1
-    const ph = playingHandicap(round.course, p, allowance)
-    const points = round.course.holes.reduce((s, _, i) => s + (stablefordPoints(round, pid, i, ph) ?? 0), 0)
-    let money = 0
     try {
-      money = moneyTotals(roundResults(round))[pid] ?? 0
-    } catch {
-      /* incomplete game setup */
+      const m = await loadOne(code, profile)
+      if (m) out.push(m)
+    } catch (err) {
+      // One damaged or half-written round must not stop the rest from showing.
+      console.warn(`Skipped round ${code}`, err)
     }
-    const games = [...new Set(round.games.map((g) => GAME_LABELS[g.type]))].join(', ')
-    out.push({ round, pid, facts, points, money, games })
   }
-  return out.sort((a, b) => b.round.date.localeCompare(a.round.date))
+  return out.sort((a, b) => (b.round.date ?? '').localeCompare(a.round.date ?? ''))
+}
+
+async function loadOne(code: string, profile: Profile): Promise<MyRound | null> {
+  let e = await localBackend.load(code)
+  if (backend.kind !== 'local') e = (await within(backend.load(code), null)) ?? e
+  if (e?.[hiddenKey(profile.id)]) return null
+  const round = e ? assemble(code, e) : null
+  if (!round) return null
+  const pid = (round.players as StoredPlayer[]).find((p) => p.profileId === profile.id)?.id ?? myPlayerIn(code)
+  if (!pid || !round.players.some((p) => p.id === pid)) return null
+  const facts = roundFacts(round, pid)
+  if (facts.holesPlayed === 0) return null
+  const p = round.players.find((x) => x.id === pid)!
+  const allowance = round.games.find((g) => g.type === 'stableford')?.allowance ?? 1
+  const ph = playingHandicap(round.course, p, allowance)
+  const points = round.course.holes.reduce((s, _, i) => s + (stablefordPoints(round, pid, i, ph) ?? 0), 0)
+  let money = 0
+  try {
+    money = moneyTotals(roundResults(round))[pid] ?? 0
+  } catch {
+    /* incomplete game setup */
+  }
+  const games = [...new Set(round.games.map((g) => GAME_LABELS[g.type]))].join(', ')
+  return { round, pid, facts, points, money, games }
 }

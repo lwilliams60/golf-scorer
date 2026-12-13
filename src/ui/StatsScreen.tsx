@@ -67,7 +67,9 @@ export function StatsScreen({ profile }: { profile: Profile }) {
   const [range, setRange] = useState<(typeof RANGES)[number]>(SNAPSHOT)
   const [tab, setTab] = useState<Tab>('overview')
   useEffect(() => {
-    loadMyRounds(profile).then(setMine)
+    loadMyRounds(profile)
+      .then(setMine)
+      .catch(() => setMine([]))
   }, [profile])
   const list = useMemo(() => (range ? (mine ?? []).slice(0, range) : (mine ?? [])), [mine, range])
   const facts = useMemo(() => list.map((m) => m.facts), [list])
