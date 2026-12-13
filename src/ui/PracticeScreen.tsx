@@ -6,6 +6,7 @@ import { summarise, type Summary } from '../engine/stats'
 import { clubKind, clubShort, parseSimCsv, simDrills, summariseClubs, type ClubSummary, type Drill } from '../engine/sim'
 import { addSession, allShots, loadSessions, removeSession } from '../store/sim'
 import { newId } from '../store/round'
+import { courseFacts, readCoachReply, type CoachReply, type CoachRequest } from '../engine/coachPrompt'
 import { shortDate } from './Insights'
 
 export function PracticeScreen({ profile }: { profile: Profile }) {
@@ -93,6 +94,7 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
         {clubs.length > 0 ? (
           <>
             <Bag clubs={clubs} />
+            <AiCoach req={{ handicapIndex: profile.handicapIndex, clubs, course: courseFacts(course), ruleDrills: drills.map((d) => d.title) }} />
             <section className="card">
               <h2 className="ct">Your drills</h2>
               <p className="cs">
@@ -196,5 +198,72 @@ export function PracticeLink({ area, s }: { area: 'long' | 'approach'; s: Summar
       </span>
       <span aria-hidden="true">›</span>
     </button>
+  )
+}
+
+const COACH_KEY = 'golf:coach'
+
+function AiCoach({ req }: { req: CoachRequest }) {
+  const sig = JSON.stringify(req)
+  const [reply, setReply] = useState<CoachReply | null>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(COACH_KEY) ?? 'null')
+      return saved?.sig === sig ? readCoachReply(saved.reply) : null
+    } catch {
+      return null
+    }
+  })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+
+  async function ask() {
+    setBusy(true)
+    setErr('')
+    try {
+      const r = await fetch('/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: sig })
+      const j = await r.json().catch(() => null)
+      const out = r.ok ? readCoachReply(j) : null
+      if (out) {
+        setReply(out)
+        try {
+          localStorage.setItem(COACH_KEY, JSON.stringify({ sig, reply: out }))
+        } catch {
+          /* storage full */
+        }
+      } else
+        setErr(
+          j?.error === 'not_configured'
+            ? "The AI coach isn't switched on yet. The drills below still work."
+            : j?.error === 'busy'
+              ? 'The coach is busy. Try again in a minute.'
+              : "Couldn't reach the coach. Check your signal and try again.",
+        )
+    } catch {
+      setErr("Couldn't reach the coach. Check your signal and try again.")
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="card ai-coach">
+      <h2 className="ct">AI coach</h2>
+      <p className="cs">Reads your simulator numbers and recent rounds, and picks what to practise for your long game and approach play.</p>
+      {reply ? (
+        <>
+          <p className="ai-summary">{reply.summary}</p>
+          {reply.drills.map((d, i) => (
+            <DrillCard key={i} d={d} />
+          ))}
+          <button className="link small" disabled={busy} onClick={ask}>
+            {busy ? 'Thinking…' : 'Ask again'}
+          </button>
+        </>
+      ) : (
+        <button className="primary block" disabled={busy} onClick={ask}>
+          {busy ? 'Looking at your numbers… (up to a minute)' : 'Get my practice plan'}
+        </button>
+      )}
+      {err && <p className="small warn">{err}</p>}
+    </section>
   )
 }
