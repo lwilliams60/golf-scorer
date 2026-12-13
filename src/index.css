@@ -390,3 +390,45 @@ h1, .bigtitle, .hello strong { color: var(--ink); }
 input::placeholder { color: #8E9A8C; }
 /* The font shorthand resets numeral style, so keep Playfair's figures lining (not old-style) everywhere. */
 .v, .big, .bignum, .holeno, .val, .amt, .code, .ks .v, .t3 .v, .mini .v, .tile .big, .shero .big, .stepper .val, .hello strong, .bigtitle, .avatar, h1, h2, h3, text { font-variant-numeric: lining-nums; }
+
+/* Share your round: story-sized cards */
+.share-cta {
+  display: flex; align-items: center; gap: 14px; width: 100%; margin: 14px 0 6px; padding: 16px; text-align: left;
+  border-radius: 16px; border: 1px solid var(--accent); cursor: pointer; color: var(--ink);
+  background: linear-gradient(135deg, var(--accent-soft), var(--card) 70%);
+}
+.share-cta > span:nth-child(2) { flex: 1; display: grid; gap: 2px; }
+.share-cta strong { font-family: var(--display); font-size: 1.05rem; }
+.share-cta > span:last-child { color: var(--accent); font-size: 1.6rem; line-height: 1; }
+.share-cta-icon {
+  display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; flex: none;
+  background: var(--accent); color: var(--accent-ink); font-size: 1.3rem;
+}
+.share-sheet {
+  position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--hero);
+  padding: var(--top-pad) 0 max(env(safe-area-inset-bottom), 16px);
+}
+.share-top { display: flex; align-items: center; gap: 12px; padding: 10px 16px; max-width: 560px; width: 100%; margin: 0 auto; }
+.share-top h2 { flex: 1; margin: 0; font-size: 1.1rem; }
+.share-top .link { color: var(--accent); }
+.share-theme button { padding: 6px 12px; min-height: 36px; font-size: 0.85rem; }
+.share-strip {
+  flex: 1; min-height: 0; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
+  max-width: 560px; width: 100%; margin: 0 auto;
+}
+.share-strip::-webkit-scrollbar { display: none; }
+.share-slide { flex: 0 0 100%; scroll-snap-align: center; display: flex; justify-content: center; align-items: center; padding: 8px 24px; height: 100%; }
+.share-slide img, .share-loading {
+  height: 100%; width: auto; max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain;
+  border-radius: 18px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.share-loading { background: var(--card); animation: share-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes share-pulse { from { opacity: 0.5; } to { opacity: 1; } }
+.share-dots { display: flex; justify-content: center; gap: 6px; padding: 10px 16px 4px; }
+.share-dots button {
+  border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 0.8rem; cursor: pointer;
+}
+.share-dots button.on { border-color: var(--accent); color: var(--ink); background: var(--accent-soft); }
+.share-actions { display: flex; gap: 10px; padding: 10px 16px 0; max-width: 560px; width: 100%; margin: 0 auto; }
+.share-actions .primary { flex: 1; }
+.share-note { text-align: center; margin: 8px 16px 0; }
