@@ -59,7 +59,7 @@ export function SgBars({ s }: { s: Summary }) {
             <span>{label}</span>
             <div className="sgtrack">
               {v != null && (
-                <div className="sgbar" style={{ left: v >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? 'var(--accent)' : 'var(--bad)' }} />
+                <div className="sgbar" style={{ left: v >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? 'var(--up)' : 'var(--bad)' }} />
               )}
             </div>
             <span className={`sgval ${tone}`}>{v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`}</span>
