@@ -108,6 +108,8 @@ export interface GameConfig {
   betterBallMode?: 'stableford' | 'match'
   /** Foursomes and greensomes: how the pairs are scored. */
   pairMode?: PairMode
+  /** Texas scramble: 'match' plays two teams against each other, hole by hole. Default is stroke play. */
+  scrambleMode?: 'stroke' | 'match'
   /** Nearest the pin and longest drive: the holes the prize is on (0-based). */
   contestHoles?: number[]
   /** Six point split. */
@@ -132,6 +134,8 @@ export interface Round {
   updatedAt: number
   /** Side contests: distance per player per hole, by contest type. Feet for nearest the pin, yards for longest drive. */
   contests?: Partial<Record<ContestType, Scores>>
+  /** Set when this round is a session of a team event. */
+  event?: { code: string; session: string }
   /** Head-to-head games still waiting for the organiser to pick the two players. */
   pairsToPick?: { type: 'match' | 'nassau'; pair?: [string, string] }[]
 }

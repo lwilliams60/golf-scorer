@@ -21,6 +21,8 @@ export interface GameResult {
   holeNotes: (string | null)[]
   /** Extra live info, e.g. snake holder. */
   note?: string
+  /** Head-to-head games: the two sides and where the match stands. */
+  match?: { sides: [string[], string[]]; status: MatchStatus }
 }
 
 export const GAME_LABELS: Record<GameConfig['type'], string> = {
@@ -275,6 +277,7 @@ function matchPlay(r: Round, g: GameConfig): GameResult {
     money,
     holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? name(r, a) : name(r, b))),
     note: `${st.text} · ${getter}`,
+    match: { sides: [[a], [b]], status: st },
   }
 }
 
@@ -341,6 +344,7 @@ function betterBall(r: Round, g: GameConfig): GameResult {
       money,
       holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? teamName(r, ta) : teamName(r, tb))),
       note: st.text,
+      match: { sides: [ta, tb], status: st },
     }
   }
   const pts: Record<string, number> = {}
@@ -415,7 +419,44 @@ export function scrambleHandicap(r: Round, team: string[]): number {
   return Math.round(chs.reduce((s, ch, k) => s + ch * (shares[k] ?? 0), 0) * 10) / 10
 }
 
+function scrambleMatch(r: Round, g: GameConfig): GameResult {
+  const [ta, tb] = g.teams!
+  const n = NHOLES(r)
+  const ths = [ta, tb].map((t) => (g.gross ? 0 : scrambleHandicap(r, t) * g.allowance))
+  // The higher team gets the difference, rounded, taken on the hardest holes.
+  const diff = whsRound(Math.abs(ths[0] - ths[1]))
+  const [sa, sb] = ths[0] > ths[1] ? [diff, 0] : [0, diff]
+  const net = (t: string[], i: number, strokes: number) => {
+    const v = teamGross(r, t, i)
+    return v === null || v === PICKUP ? v : v - strokesOnHole(strokes, r.course.holes[i].si_m, n)
+  }
+  const holes: MatchHole[] = []
+  for (let i = 0; i < n; i++) {
+    const a = net(ta, i, sa)
+    const b = net(tb, i, sb)
+    if (a === null || b === null) holes.push({ result: null })
+    else holes.push({ result: a < b ? 1 : b < a ? -1 : 0 })
+  }
+  const st = matchStatus(holes, teamName(r, ta), teamName(r, tb))
+  const money: Record<string, number> = {}
+  matchMoney(st, ta, tb, g.stake, money)
+  const getter = sa > 0 ? `${teamName(r, ta)} get ${sa}` : sb > 0 ? `${teamName(r, tb)} get ${sb}` : 'Level'
+  return {
+    game: g,
+    title: `${GAME_LABELS.scramble} match`,
+    standings: [
+      { id: teamKey(ta), label: teamName(r, ta), value: st.up, display: st.up > 0 ? `${st.up} up` : st.up === 0 ? 'AS' : '' },
+      { id: teamKey(tb), label: teamName(r, tb), value: -st.up, display: st.up < 0 ? `${-st.up} up` : st.up === 0 ? 'AS' : '' },
+    ].sort((x, y) => y.value - x.value),
+    money,
+    holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? teamName(r, ta) : teamName(r, tb))),
+    note: `${st.text} · ${getter}`,
+    match: { sides: [ta, tb], status: st },
+  }
+}
+
 function scramble(r: Round, g: GameConfig): GameResult {
+  if (g.scrambleMode === 'match' && g.teams?.length === 2) return scrambleMatch(r, g)
   const teams = g.teams ?? []
   const standings: Standing[] = []
   const vals: Record<string, number> = {}
@@ -692,6 +733,7 @@ function pairFormat(r: Round, g: GameConfig): GameResult {
       money,
       holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? teamName(r, ta) : teamName(r, tb))),
       note: `${st.text} · ${getter}`,
+      match: { sides: [ta, tb], status: st },
     }
   }
 
@@ -846,7 +888,7 @@ function contest(r: Round, g: GameConfig): GameResult {
     standings: sortStandings(standings, false),
     money,
     holeNotes: notes,
-    note: holes.length === 0 ? 'No prize holes chosen' : open.length ? `Prize holes ${holeList}. Still to play: ${open.join(', ')}` : `Prize holes ${holeList}`,
+    note: holes.length === 0 ? 'No prize holes chosen' : `Prize hole${holes.length > 1 ? 's' : ''} ${holeList}${open.length ? `. Still to play: ${open.join(', ')}` : ''}`,
   }
 }
 

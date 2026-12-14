@@ -22,6 +22,11 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
     setError('')
     try {
       const e = await backend.load(code.trim().toUpperCase())
+      // Team event codes work here too.
+      if (e?.event) {
+        go(`event/${code.trim().toUpperCase()}`)
+        return
+      }
       const r = e ? assemble(code.trim().toUpperCase(), e) : null
       if (!r) setError('No round found with that code.')
       setRound(r)
@@ -76,7 +81,7 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
         {!round && (
           <>
             <label className="field">
-              Round code
+              Round or event code
               <input
                 className="code"
                 value={code}

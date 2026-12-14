@@ -50,3 +50,21 @@ export function addRecent(code: string) {
 export function removeRecent(code: string) {
   put(RECENT, recentRounds().filter((r) => r.code !== code))
 }
+
+// ---------- Team events ----------
+const EVENT_ME = 'golf:event-me:'
+const EVENTS = 'golf:events'
+
+export interface RecentEvent {
+  code: string
+  name: string
+  at: number
+}
+
+/** Which player in a team event is this device's user. */
+export const myPlayerInEvent = (code: string) => get<string | null>(EVENT_ME + code, null)
+export const recentEvents = () => get<RecentEvent[]>(EVENTS, [])
+export function setMyPlayerInEvent(code: string, pid: string, name: string) {
+  put(EVENT_ME + code, pid)
+  put(EVENTS, [{ code, name, at: Date.now() }, ...recentEvents().filter((e) => e.code !== code)].slice(0, 20))
+}

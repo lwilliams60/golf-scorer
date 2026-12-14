@@ -58,8 +58,8 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
     <div className="screen">
       <div className="sticky">
       <header className="top">
-        <button className="link" onClick={() => go('')}>
-          ‹ Home
+        <button className="link" onClick={() => go(round.event ? `event/${round.event.code}` : '')}>
+          {round.event ? '‹ Event' : '‹ Home'}
         </button>
         <div className="title">
           <h1>{round.name}</h1>
@@ -467,7 +467,7 @@ function DistanceInput({
     else setText(value == null ? '' : String(value))
   }
   return (
-    <label className={`contest-row ${leading ? 'lead' : ''}`}>
+    <label className={`contest-row ${leading ? 'ahead' : ''}`}>
       <span>
         {label}
         {leading && <span className="contest-badge">Leading</span>}
@@ -718,7 +718,16 @@ function ScoreGrid({ round }: { round: Round }) {
           </tr>
         </thead>
         <tbody>
-          {round.players.map((p) => {
+          {oneBallTeams(round, round.players.map((p) => p.id)).map(({ team }) => {
+            const sc = Array.from({ length: n }, (_, i) => round.teamScores[team.join('+')]?.[i])
+            return (
+              <tr key={team.join('+')}>
+                <th>{team.map((id) => round.players.find((p) => p.id === id)?.name ?? '?').join(' & ')}</th>
+                {cells(sc, parRow)}
+              </tr>
+            )
+          })}
+          {round.players.filter((p) => needsOwnScore(round, p.id)).map((p) => {
             const sc = Array.from({ length: n }, (_, i) => round.scores[p.id]?.[i])
             return (
               <tr key={p.id}>

@@ -12,6 +12,8 @@ export interface Setup {
   createdBy: string
   /** How each game was set up. When present, games are laid out again as players join or move. */
   templates?: GameTemplate[]
+  /** Set when the round is a session of a team event. */
+  event?: { code: string; session: string }
 }
 
 export type StoredPlayer = Player & {
@@ -88,6 +90,7 @@ export function assemble(code: string, e: Entries): Round | null {
     contests,
     createdBy: setup.createdBy,
     pairsToPick,
+    ...(setup.event ? { event: setup.event } : {}),
     updatedAt: Date.now(),
   }
 }
@@ -158,8 +161,9 @@ export function pendingCount() {
   return readQueue().length
 }
 
-// ---------- React hook ----------
-export function useRound(code: string) {
+// ---------- React hooks ----------
+/** Every entry stored under a code, kept live. Used for rounds and team events. */
+export function useEntries(code: string) {
   const [entries, setEntries] = useState<Entries | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'offline'>('loading')
   const [pending, setPending] = useState(pendingCount())
@@ -250,6 +254,11 @@ export function useRound(code: string) {
     [code],
   )
 
+  return { entries, status, set, pending }
+}
+
+export function useRound(code: string) {
+  const { entries, status, set, pending } = useEntries(code)
   const round = entries ? assemble(code, entries) : null
   return { round, status, set, pending }
 }
