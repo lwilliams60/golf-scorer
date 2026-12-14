@@ -1,12 +1,23 @@
 import { useState } from 'react'
 import type { Profile } from '../store/profile'
-import { phoneSignIn, saveProfileToAccount, signOut } from '../store/auth'
+import { deleteAccount, saveProfileToAccount, signInOn, signOut } from '../store/auth'
 import { go } from '../nav'
 import type { Gender } from '../engine/types'
 import { newId } from '../store/round'
 
-export function ProfileScreen({ profile, onSave }: { profile: Profile | null; onSave: (p: Profile) => void }) {
-  const [name, setName] = useState(profile?.name ?? '')
+export function ProfileScreen({
+  profile,
+  suggestedName,
+  onSave,
+}: {
+  profile: Profile | null
+  /** Name from Google or Apple sign-in, for a new profile. */
+  suggestedName?: string
+  onSave: (p: Profile) => void
+}) {
+  const [name, setName] = useState(profile?.name ?? suggestedName ?? '')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteErr, setDeleteErr] = useState('')
   const [index, setIndex] = useState(profile ? String(profile.handicapIndex) : '')
   const [gender, setGender] = useState<Gender>(profile?.gender ?? 'm')
   const idx = Number(index)
@@ -54,10 +65,37 @@ export function ProfileScreen({ profile, onSave }: { profile: Profile | null; on
         >
           Save
         </button>
-        {phoneSignIn && profile && (
+        {signInOn && profile && (
           <button className="secondary block" onClick={() => signOut()}>
             Sign out
           </button>
+        )}
+        {signInOn && profile && !confirmDelete && (
+          <button className="link muted block" style={{ marginTop: 24 }} onClick={() => setConfirmDelete(true)}>
+            Delete my account
+          </button>
+        )}
+        {signInOn && confirmDelete && (
+          <div className="card" style={{ marginTop: 24 }}>
+            <p style={{ marginTop: 0 }}>
+              This deletes your account, sign-in details and coach links for good. Scores you played with other people stay on their
+              scorecards.
+            </p>
+            <button
+              className="primary block"
+              onClick={() =>
+                deleteAccount()
+                  .then(() => window.location.replace('/'))
+                  .catch(() => setDeleteErr("Couldn't delete your account. Check your signal and try again."))
+              }
+            >
+              Delete my account
+            </button>
+            <button className="link muted block" onClick={() => setConfirmDelete(false)}>
+              Keep my account
+            </button>
+            {deleteErr && <p className="warn">{deleteErr}</p>}
+          </div>
         )}
       </main>
     </div>

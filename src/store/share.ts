@@ -1,4 +1,4 @@
-import { backend } from './backend'
+import { backend, sb } from './backend'
 import { focusAreas, summarise, type Focus, type Summary } from '../engine/stats'
 import type { MyRound } from './history'
 import type { Profile } from './profile'
@@ -98,6 +98,11 @@ export async function revokeShare(t: string) {
 }
 
 export async function loadShare(t: string): Promise<CoachReport | null | 'revoked'> {
+  // Coaches don't have an account: with accounts switched on, a link is read through a function that returns that one report.
+  if (sb) {
+    const { data, error } = await sb.rpc('get_share', { p_token: t })
+    if (!error) return data ? ((data as { report: CoachReport | null }).report ?? 'revoked') : null
+  }
   const e = await backend.load(`share:${t}`)
   if (!e) return null
   return (e.report as CoachReport | null) ?? 'revoked'

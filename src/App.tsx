@@ -11,7 +11,7 @@ import { PracticeScreen } from './ui/PracticeScreen'
 import { RoundsScreen } from './ui/RoundsScreen'
 import { CoachScreen } from './ui/CoachShare'
 import { SignInScreen } from './ui/SignInScreen'
-import { phoneSignIn, profileFromSession, saveProfileToAccount, useSession } from './store/auth'
+import { nameFromSession, profileFromSession, signInOn, saveProfileToAccount, useSession } from './store/auth'
 import { saveProfile } from './store/profile'
 
 function useHash() {
@@ -47,7 +47,7 @@ export default function App() {
   }, [session, profile])
 
   if (route === 'coach' && arg) return <CoachScreen token={arg} />
-  if (phoneSignIn) {
+  if (signInOn) {
     if (session === undefined) return <div className="screen" />
     if (session === null) return <SignInScreen />
   }
@@ -55,6 +55,7 @@ export default function App() {
     return (
       <ProfileScreen
         profile={profile}
+        suggestedName={nameFromSession(session)}
         onSave={(p) => {
           setProfile(p)
           go('')

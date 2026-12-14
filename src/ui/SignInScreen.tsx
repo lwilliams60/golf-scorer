@@ -1,23 +1,35 @@
 import { useState } from 'react'
-import { sendCode, toE164, verifyCode } from '../store/auth'
+import { isEmail, methods, sendCode, sendEmailCode, signInWith, toE164, verifyCode, verifyEmailCode } from '../store/auth'
+
+type Via = 'email' | 'phone'
 
 export function SignInScreen() {
+  const hasEmail = methods.includes('email')
+  const hasPhone = methods.includes('phone')
+  const [via, setVia] = useState<Via>(hasEmail ? 'email' : 'phone')
   const [raw, setRaw] = useState('')
-  const [phone, setPhone] = useState<string | null>(null)
+  // Where the code went: an email address or a +44… number.
+  const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const e164 = toE164(raw)
+
+  const target = via === 'email' ? (isEmail(raw) ? raw.trim().toLowerCase() : null) : toE164(raw)
 
   async function send() {
-    if (!e164) return
+    if (!target) return
     setBusy(true)
     setErr('')
     try {
-      await sendCode(e164)
-      setPhone(e164)
+      if (via === 'email') await sendEmailCode(target)
+      else await sendCode(target)
+      setSentTo(target)
     } catch {
-      setErr("We couldn't send a text to that number. Check it and try again.")
+      setErr(
+        via === 'email'
+          ? "We couldn't send an email to that address. Check it, or wait a minute and try again."
+          : "We couldn't send a text to that number. Check it and try again.",
+      )
     }
     setBusy(false)
   }
@@ -26,75 +38,127 @@ export function SignInScreen() {
     setBusy(true)
     setErr('')
     try {
-      await verifyCode(phone!, c)
+      if (via === 'email') await verifyEmailCode(sentTo!, c)
+      else await verifyCode(sentTo!, c)
     } catch {
-      setErr("That code didn't work. Check the text or send a new one.")
+      setErr(`That code didn't work. Check the ${via === 'email' ? 'email' : 'text'} or send a new one.`)
+      setCode('')
       setBusy(false)
     }
   }
+
+  async function oauth(p: 'google' | 'apple') {
+    setBusy(true)
+    setErr('')
+    try {
+      await signInWith(p)
+    } catch {
+      setErr(`Couldn't open ${p === 'google' ? 'Google' : 'Apple'}. Try again, or use your email.`)
+      setBusy(false)
+    }
+  }
+
+  if (sentTo)
+    return (
+      <div className="screen">
+        <div className="top" style={{ minHeight: 0 }} />
+        <main className="pad" style={{ paddingLeft: 24, paddingRight: 24 }}>
+          <button className="link muted" onClick={() => (setSentTo(null), setCode(''), setErr(''))}>
+            ‹ Back
+          </button>
+          <h1 className="bigtitle">Enter your code</h1>
+          <p className="lead">
+            {via === 'email' ? `We've emailed a 6-digit code to ${sentTo}.` : `We've texted a 6-digit code to your mobile ending ••${sentTo.slice(-2)}.`}
+          </p>
+          <input
+            className="code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]*"
+            maxLength={6}
+            autoFocus
+            value={code}
+            disabled={busy}
+            aria-label="6-digit code"
+            style={{ height: 64, fontSize: 30 }}
+            onChange={(e) => {
+              const c = e.target.value.replace(/\D/g, '').slice(0, 6)
+              setCode(c)
+              if (c.length === 6) verify(c)
+            }}
+          />
+          <p className="muted small" style={{ marginTop: 14 }}>
+            Didn't arrive?{via === 'email' && ' Check your junk folder, or'}{' '}
+            <button className="link" style={{ color: 'var(--accent)' }} disabled={busy} onClick={send}>
+              send it again
+            </button>
+          </p>
+          {err && <p className="warn">{err}</p>}
+        </main>
+      </div>
+    )
 
   return (
     <div className="screen">
       <div className="top" style={{ minHeight: 0 }} />
       <main className="pad" style={{ paddingLeft: 24, paddingRight: 24 }}>
-        {!phone ? (
+        <h1 className="bigtitle">Sign in</h1>
+        <p className="lead">Your rounds, stats and handicap stay with you on any phone. No password to remember.</p>
+
+        {methods.includes('apple') && (
+          <button className="secondary block" disabled={busy} onClick={() => oauth('apple')}>
+            Continue with Apple
+          </button>
+        )}
+        {methods.includes('google') && (
+          <button className="secondary block" disabled={busy} onClick={() => oauth('google')}>
+            Continue with Google
+          </button>
+        )}
+        {(methods.includes('apple') || methods.includes('google')) && (hasEmail || hasPhone) && (
+          <p className="muted small" style={{ textAlign: 'center', margin: '22px 0 4px' }}>
+            or
+          </p>
+        )}
+
+        {(hasEmail || hasPhone) && (
           <>
-            <h1 className="bigtitle">Sign in with your mobile</h1>
-            <p className="lead">We'll text you a 6-digit code. No password to remember.</p>
             <label className="field">
-              Mobile number
+              {via === 'email' ? 'Email' : 'Mobile number'}
               <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
+                key={via}
+                type={via === 'email' ? 'email' : 'tel'}
+                inputMode={via === 'email' ? 'email' : 'tel'}
+                autoComplete={via === 'email' ? 'email' : 'tel'}
+                autoCapitalize="off"
                 value={raw}
                 onChange={(e) => setRaw(e.target.value)}
-                placeholder="07xxx xxxxxx"
+                placeholder={via === 'email' ? 'you@example.com' : '07xxx xxxxxx'}
                 style={{ fontSize: 20, height: 56 }}
                 onKeyDown={(e) => e.key === 'Enter' && send()}
               />
             </label>
-            <button className="primary block" disabled={!e164 || busy} onClick={send}>
-              {busy ? 'Sending…' : 'Text me a code'}
+            <button className="primary block" disabled={!target || busy} onClick={send}>
+              {busy ? 'Sending…' : via === 'email' ? 'Email me a code' : 'Text me a code'}
             </button>
-            <p className="muted small" style={{ marginTop: 16 }}>
-              Your number is only used to sign you in. It's stored securely with your account and never shared with other players.
-            </p>
-          </>
-        ) : (
-          <>
-            <button className="link muted" onClick={() => (setPhone(null), setCode(''))}>
-              ‹ Back
-            </button>
-            <h1 className="bigtitle">Enter your code</h1>
-            <p className="lead">We've texted a 6-digit code to your mobile ending ••{phone.slice(-2)}.</p>
-            <input
-              className="code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]*"
-              maxLength={6}
-              autoFocus
-              value={code}
-              disabled={busy}
-              aria-label="6-digit code"
-              style={{ height: 64, fontSize: 30 }}
-              onChange={(e) => {
-                const c = e.target.value.replace(/\D/g, '').slice(0, 6)
-                setCode(c)
-                if (c.length === 6) verify(c)
-              }}
-            />
-            <p className="muted small" style={{ marginTop: 14 }}>
-              Didn't arrive?{' '}
-              <button className="link" style={{ color: 'var(--accent)' }} disabled={busy} onClick={send}>
-                Text me again
+            {hasEmail && hasPhone && (
+              <button
+                className="link muted block"
+                style={{ textAlign: 'center' }}
+                onClick={() => (setVia(via === 'email' ? 'phone' : 'email'), setRaw(''), setErr(''))}
+              >
+                {via === 'email' ? 'Use my mobile number instead' : 'Use my email instead'}
               </button>
-            </p>
+            )}
           </>
         )}
+
         {err && <p className="warn">{err}</p>}
+        <p className="muted small" style={{ marginTop: 20 }}>
+          We only use your {hasEmail ? 'email' : hasPhone ? 'number' : 'account details'} to sign you in. They're stored securely with your
+          account and never shown to other players.
+        </p>
       </main>
     </div>
   )
