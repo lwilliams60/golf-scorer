@@ -68,29 +68,66 @@ export const localBackend: Backend = {
 }
 
 // ---------- Supabase (live sync between phones) ----------
+/** Round codes are what the app's 6-character codes look like; 'library' and 'share:…' are shared areas, not rounds. */
+const isRoundCode = (code: string) => /^[A-Z0-9]{4,12}$/.test(code)
+
 function supabaseBackend(sb: SupabaseClient): Backend {
+  // With accounts switched on (supabase/auth.sql), a signed-in player can only see rounds they have joined.
+  // Knowing the code is what lets you join, so join before the first read or write of a round.
+  const joined = new Map<string, Promise<void>>()
+  const ensureJoined = (code: string): Promise<void> => {
+    if (!isRoundCode(code)) return Promise.resolve()
+    let p = joined.get(code)
+    if (!p) {
+      p = (async () => {
+        const { data } = await sb.auth.getSession()
+        if (!data.session) return
+        const { error } = await sb.rpc('join_round', { p_code: code })
+        // Before auth.sql has been run the function doesn't exist; rounds are open then anyway.
+        if (error && error.code !== 'PGRST202') throw error
+      })()
+      p.catch(() => joined.delete(code))
+      joined.set(code, p)
+    }
+    return p
+  }
+  sb.auth.onAuthStateChange((e) => {
+    if (e === 'SIGNED_IN' || e === 'SIGNED_OUT') joined.clear()
+  })
+
   return {
     kind: 'supabase',
     async load(code) {
+      await ensureJoined(code)
       const { data, error } = await sb.from('entries').select('k,v').eq('code', code)
       if (error) throw error
       if (!data || data.length === 0) return null
       return Object.fromEntries(data.map((r) => [r.k, r.v]))
     },
     async upsert(code, k, v) {
+      await ensureJoined(code)
       const { error } = await sb.from('entries').upsert({ code, k, v, updated_at: new Date().toISOString() })
       if (error) throw error
     },
     subscribe(code, cb) {
-      const ch = sb
-        .channel(`round-${code}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'entries', filter: `code=eq.${code}` }, (payload) => {
-          const row = payload.new as { k?: string; v?: unknown }
-          if (row?.k) cb(row.k, row.v)
+      let ch: ReturnType<SupabaseClient['channel']> | null = null
+      let stopped = false
+      // Live updates only reach players who have joined, so join first.
+      ensureJoined(code)
+        .catch(() => {})
+        .then(() => {
+          if (stopped) return
+          ch = sb
+            .channel(`round-${code}`)
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'entries', filter: `code=eq.${code}` }, (payload) => {
+              const row = payload.new as { k?: string; v?: unknown }
+              if (row?.k) cb(row.k, row.v)
+            })
+            .subscribe()
         })
-        .subscribe()
       return () => {
-        sb.removeChannel(ch)
+        stopped = true
+        if (ch) sb.removeChannel(ch)
       }
     },
     async roundsFor(profileId) {
@@ -105,5 +142,6 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 /** The shared Supabase client, or null in test mode. */
-export const sb: SupabaseClient | null = url && key ? createClient(url, key) : null
+// PKCE keeps Google and Apple sign-in tokens out of the # part of the address, which the app uses for screens.
+export const sb: SupabaseClient | null = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null
 export const backend: Backend = sb ? supabaseBackend(sb) : localBackend

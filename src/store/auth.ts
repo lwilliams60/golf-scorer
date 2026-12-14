@@ -3,8 +3,20 @@ import type { Session } from '@supabase/supabase-js'
 import { sb } from './backend'
 import { saveProfile, type Profile } from './profile'
 
-/** Text-message sign-in is switched on once Twilio is set up in Supabase. */
-export const phoneSignIn = !!sb && import.meta.env.VITE_PHONE_SIGNIN === '1'
+export type SignInMethod = 'email' | 'google' | 'apple' | 'phone'
+
+/** Which ways to sign in are switched on, from VITE_SIGNIN (e.g. "email,google,apple"). Empty means no accounts. */
+export function signInMethods(setting: string | undefined, phoneFlag?: string): SignInMethod[] {
+  const all: SignInMethod[] = ['email', 'google', 'apple', 'phone']
+  const asked = (setting ?? '').toLowerCase().split(/[\s,]+/)
+  // Older setting: VITE_PHONE_SIGNIN=1 turned on text-message sign-in.
+  if (phoneFlag === '1') asked.push('phone')
+  return all.filter((m) => asked.includes(m))
+}
+
+export const methods: SignInMethod[] = sb ? signInMethods(import.meta.env.VITE_SIGNIN, import.meta.env.VITE_PHONE_SIGNIN) : []
+/** Accounts are switched on: everyone signs in before using the app. */
+export const signInOn = methods.length > 0
 
 /** Turns a UK mobile typed any common way (07…, 7…, +44 7…, 0044…) into +447…; other countries need a leading +. */
 export function toE164(raw: string): string | null {
@@ -26,28 +38,64 @@ export async function verifyCode(phone: string, token: string) {
   return data.session
 }
 
+/** Emails a one-time code. A code (not a link) keeps people inside the app when it's installed on the home screen. */
+export async function sendEmailCode(email: string) {
+  const { error } = await sb!.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })
+  if (error) throw error
+}
+
+export async function verifyEmailCode(email: string, token: string) {
+  const { data, error } = await sb!.auth.verifyOtp({ email, token, type: 'email' })
+  if (error) throw error
+  return data.session
+}
+
+export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim())
+
+/** Opens Google or Apple, which send the player back to the app signed in. */
+export async function signInWith(provider: 'google' | 'apple') {
+  const { error } = await sb!.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin } })
+  if (error) throw error
+}
+
+/** Deletes the account and its coach links. Scorecards shared with other players stay on their rounds. */
+export async function deleteAccount() {
+  const { error } = await sb!.rpc('delete_my_account')
+  if (error) throw error
+  await sb!.auth.signOut()
+  localStorage.clear()
+}
+
+/** Name from Google or Apple, to fill in the profile. */
+export function nameFromSession(s: Session | null | undefined): string {
+  const m = (s?.user.user_metadata ?? {}) as { full_name?: string; name?: string }
+  return (m.full_name ?? m.name ?? '').trim()
+}
+
 export async function signOut() {
   await sb?.auth.signOut()
 }
 
 /** Profile details kept on the account, so a new phone picks them up after signing in. */
 export function profileFromSession(s: Session): Profile | null {
-  const m = s.user.user_metadata as Partial<Profile> & { profileId?: string }
-  if (!m?.name || m.handicapIndex == null) return null
-  return { id: m.profileId ?? s.user.id, name: m.name, handicapIndex: m.handicapIndex, gender: m.gender ?? 'm' }
+  // Saved as golfName because Google and Apple overwrite "name" each time you sign in. Older text-message accounts used "name".
+  const m = s.user.user_metadata as Partial<Profile> & { profileId?: string; golfName?: string }
+  const name = m?.golfName ?? m?.name
+  if (!name || m.handicapIndex == null) return null
+  return { id: m.profileId ?? s.user.id, name, handicapIndex: m.handicapIndex, gender: m.gender ?? 'm' }
 }
 
 export async function saveProfileToAccount(p: Profile) {
   saveProfile(p)
-  if (!phoneSignIn) return
-  await sb!.auth.updateUser({ data: { profileId: p.id, name: p.name, handicapIndex: p.handicapIndex, gender: p.gender } })
+  if (!signInOn) return
+  await sb!.auth.updateUser({ data: { profileId: p.id, golfName: p.name, handicapIndex: p.handicapIndex, gender: p.gender } })
 }
 
 /** undefined while checking, null when signed out. */
 export function useSession() {
-  const [session, setSession] = useState<Session | null | undefined>(phoneSignIn ? undefined : null)
+  const [session, setSession] = useState<Session | null | undefined>(signInOn ? undefined : null)
   useEffect(() => {
-    if (!phoneSignIn) return
+    if (!signInOn) return
     sb!.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = sb!.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => data.subscription.unsubscribe()
