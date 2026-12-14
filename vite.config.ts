@@ -8,6 +8,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
+      // Pages that aren't the app (like the privacy policy) must open as themselves, not as the app.
+      workbox: { navigateFallbackDenylist: [/^\/privacy\.html$/] },
       manifest: {
         name: 'Golf Scorer',
         short_name: 'Golf',
