@@ -149,6 +149,28 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     pickUp: 'Tap the pair score again to mark P/U. In Stableford that hole scores 0 points, in a match it loses the hole, and in stroke play the pair has no return.',
     money: 'Stableford: per point of difference between pairs. Stroke play: per stroke, once every pair finishes. Match play: the winning pair collects the stake from the losing pair.',
   },
+  nearestPin: {
+    summary: 'A prize for the tee shot that finishes closest to the hole.',
+    howItWorks: [
+      'Choose the prize holes when you set up the round. Every par 3 is picked to start with.',
+      'Your tee shot has to finish on the green to count. Measure it and enter the distance in feet on the hole screen.',
+      'Each group enters its own distances, and the closest in the whole field wins, so a later group can still take it.',
+    ],
+    handicaps: 'No handicaps. Closest is closest.',
+    pickUp: 'Only the tee shot counts, so your score on the hole makes no difference. Missed the green? Leave it blank.',
+    money: 'Everyone puts in the stake for each prize hole and the winner takes the pot. A tie shares it.',
+  },
+  longestDrive: {
+    summary: 'A prize for the longest tee shot that finishes on the fairway.',
+    howItWorks: [
+      'Choose the prize holes when you set up the round. The first par 5 is picked to start with.',
+      'Your drive has to finish on the fairway to count. Enter how far it went in yards on the hole screen.',
+      'Each group enters its own drives, and the longest in the whole field wins.',
+    ],
+    handicaps: 'No handicaps. Longest is longest.',
+    pickUp: 'Only the drive counts, so your score on the hole makes no difference. Missed the fairway? Leave it blank.',
+    money: 'Everyone puts in the stake for each prize hole and the winner takes the pot. A tie shares it.',
+  },
 }
 
 export const GAME_RULE_SOURCES: [string, string][] = [

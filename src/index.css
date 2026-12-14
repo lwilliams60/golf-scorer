@@ -483,3 +483,23 @@ input::placeholder { color: #8E9A8C; }
 .pr-avg { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
 .pr-actions { display: flex; gap: 8px; }
 .pr-actions button { flex: 1; }
+
+/* Side contests: prize hole picker */
+.hole-pick { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin: 8px 0 4px; }
+.hole-pick button {
+  display: flex; flex-direction: column; align-items: center; padding: 5px 0 4px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: 0.85rem; font-weight: 600; cursor: pointer;
+}
+.hole-pick button small { font-size: 0.6rem; font-weight: 500; color: var(--muted); }
+.hole-pick button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.hole-pick button.on small { color: var(--accent-ink); }
+
+/* Side contest entry on the hole screen */
+.contest { background: var(--card); border: 1px solid var(--accent); border-radius: 14px; padding: 12px 14px; margin: 12px 0; }
+.contest-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.contest p { margin: 4px 0 8px; }
+.contest-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.contest-row.lead > span:first-child { color: var(--up); font-weight: 700; }
+.contest-badge { margin-left: 8px; font-size: 0.7rem; padding: 2px 7px; border-radius: 99px; background: var(--up-soft); color: var(--up); }
+.contest-input { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 0.85rem; }
+.contest-input input { width: 76px; text-align: right; }

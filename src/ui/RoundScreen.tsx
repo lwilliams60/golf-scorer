@@ -2,10 +2,10 @@ import { Fragment, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { courseHandicap, holePar, holeSI, playingHandicap, strokesOnHole, teeFor } from '../engine/handicap'
 import { TeeSelect } from './TeeSelect'
-import { currentWolf, GAME_LABELS, holeEntered, needsOwnScore, ONE_BALL, oneBallTeams } from '../engine/games'
+import { contestLeaders, CONTEST_UNIT, CONTESTS, currentWolf, fmtDistance, GAME_LABELS, holeEntered, needsOwnScore, ONE_BALL, oneBallTeams } from '../engine/games'
 import { moneyTotals, roundResults, settle } from '../engine/settle'
 import { ShareCards } from './ShareCards'
-import type { ApproachBand, ApproachResult, HoleStats, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
+import type { ApproachBand, ApproachResult, ContestType, GameConfig, HoleStats, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
 import { APPROACH_BANDS, approachBandLabel, holeFacts, PUTT_BANDS } from '../engine/stats'
 import { backend } from '../store/backend'
 import { key, useRound } from '../store/round'
@@ -243,6 +243,11 @@ function Scorecard({
           </div>
         )
       })}
+      {round.games
+        .filter((g) => CONTESTS.includes(g.type as ContestType) && g.contestHoles?.includes(hole))
+        .map((g) => (
+          <ContestEntry key={g.id} round={round} game={g} hole={hole} players={group.players} canEdit={group.players.includes(me)} set={set} />
+        ))}
       {hole < 2 && <p className="muted small">Couldn't finish a hole? Tap the score again to mark P/U (picked up).</p>}
       {scorer && scorer !== me && <p className="muted small">{byId(scorer).name} is scoring for this group. You can still log your own shots below.</p>}
 
@@ -384,6 +389,94 @@ function QuickStats({ par, gross, stats, onChange }: { par: number; gross: numbe
         </div>
       )}
     </section>
+  )
+}
+
+/** Distances for nearest the pin or longest drive on a prize hole, with the leader across the whole field. */
+function ContestEntry({
+  round,
+  game,
+  hole,
+  players,
+  canEdit,
+  set,
+}: {
+  round: Round
+  game: GameConfig
+  hole: number
+  players: string[]
+  canEdit: boolean
+  set: (k: string, v: unknown) => Promise<void>
+}) {
+  const type = game.type as ContestType
+  const lead = contestLeaders(round, type, game.players, hole)
+  const name = (id: string) => round.players.find((p) => p.id === id)?.name ?? id
+  return (
+    <div className="contest">
+      <div className="contest-head">
+        <strong>
+          {type === 'nearestPin' ? '⛳' : '🏌️'} {GAME_LABELS[type]}
+        </strong>
+        <span className="muted small">{lead ? `Leader: ${lead.ids.map(name).join(' & ')}, ${fmtDistance(type, lead.best)}` : 'No one yet'}</span>
+      </div>
+      <p className="muted small">
+        {type === 'nearestPin' ? 'Only tee shots that finish on the green count.' : 'Only drives that finish on the fairway count.'} Leave it blank if
+        you missed.
+      </p>
+      {players.map((pid) => (
+        <DistanceInput
+          key={pid}
+          label={name(pid)}
+          unit={CONTEST_UNIT[type]}
+          value={round.contests?.[type]?.[pid]?.[hole] ?? null}
+          leading={!!lead?.ids.includes(pid)}
+          disabled={!canEdit}
+          onSave={(v) => set(key.contest(type, pid, hole), v)}
+        />
+      ))}
+    </div>
+  )
+}
+
+function DistanceInput({
+  label,
+  unit,
+  value,
+  leading,
+  disabled,
+  onSave,
+}: {
+  label: string
+  unit: string
+  value: number | null
+  leading: boolean
+  disabled: boolean
+  onSave: (v: number | null) => void
+}) {
+  const [text, setText] = useState(value == null ? '' : String(value))
+  // Pick up a distance entered on another phone.
+  const [last, setLast] = useState(value)
+  if (last !== value) {
+    setLast(value)
+    setText(value == null ? '' : String(value))
+  }
+  const commit = () => {
+    const n = Number(text.replace(',', '.'))
+    const v = text.trim() === '' || !Number.isFinite(n) || n <= 0 ? null : Math.round(n * 10) / 10
+    if (v !== value) onSave(v)
+    else setText(value == null ? '' : String(value))
+  }
+  return (
+    <label className={`contest-row ${leading ? 'lead' : ''}`}>
+      <span>
+        {label}
+        {leading && <span className="contest-badge">Leading</span>}
+      </span>
+      <span className="contest-input">
+        <input inputMode="decimal" value={text} disabled={disabled} placeholder="–" onChange={(e) => setText(e.target.value)} onBlur={commit} />
+        {unit}
+      </span>
+    </label>
   )
 }
 

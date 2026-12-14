@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { addToLibrary, allCourses, loadLibrary } from '../data/courses'
 import { CoursePicker, CourseReview } from './CoursePicker'
-import { DEFAULT_ALLOWANCE, GAME_LABELS } from '../engine/games'
+import { DEFAULT_ALLOWANCE, defaultContestHoles, GAME_LABELS } from '../engine/games'
 import { TeeSelect } from './TeeSelect'
-import type { Course, GameType, Gender } from '../engine/types'
+import type { ContestType, Course, GameType, Gender } from '../engine/types'
 import { setMyPlayerIn, type Profile } from '../store/profile'
 import { expandGames, type GameTemplate } from '../engine/groups'
 import { key, newCode, newId, writeMany, type Setup, type StoredPlayer } from '../store/round'
@@ -29,6 +29,8 @@ interface GameOpt {
   mode?: 'stableford' | 'match' | 'stroke' | 'net' | 'gross'
   a?: string
   b?: string
+  /** Side contests: prize holes (0-based). Unset = the course default. */
+  holes?: number[]
 }
 
 function RulesPanel({ type }: { type: GameType }) {
@@ -54,6 +56,8 @@ function RulesPanel({ type }: { type: GameType }) {
 
 const FIELD_GAMES: GameType[] = ['stableford', 'stroke', 'skins', 'betterBall', 'foursomes', 'greensomes', 'wolf', 'sixPoint', 'snake', 'match', 'nassau', 'scramble']
 
+const CONTEST_GAMES: ContestType[] = ['nearestPin', 'longestDrive']
+
 const HELP: Partial<Record<GameType, string>> = {
   stableford: 'Points per hole on net score. Whole field.',
   stroke: 'Lowest total wins, net or gross. Money is per stroke.',
@@ -67,6 +71,8 @@ const HELP: Partial<Record<GameType, string>> = {
   match: 'Singles match between two players.',
   nassau: 'Front 9, back 9 and overall between two players.',
   scramble: 'Each group is a team and enters one score per hole.',
+  nearestPin: 'Closest tee shot on the green, across the whole field.',
+  longestDrive: 'Longest drive on the fairway, across the whole field.',
 }
 
 function chunkGroups(n: number): number[] {
@@ -92,6 +98,8 @@ export function CreateRound({ profile }: { profile: Profile }) {
     setCourses((cs) => [c, ...cs.filter((x) => x.id !== c.id)])
     setCourseId(c.id)
     setPlayers((ps) => ps.map((p) => ({ ...p, tee: c.tees[0].name })))
+    // Prize holes belong to a course, so start again from the new course's defaults.
+    setGames((gs) => Object.fromEntries(Object.entries(gs).map(([t, o]) => [t, { ...o, holes: undefined }])))
   }
   const today = new Date().toISOString().slice(0, 10)
   const [name, setName] = useState('')
@@ -104,7 +112,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
   const [rulesOpen, setRulesOpen] = useState<GameType | null>(null)
   const [games, setGames] = useState<Record<string, GameOpt>>(() =>
     Object.fromEntries(
-      FIELD_GAMES.map((t) => [t, { on: t === 'stableford', stake: '', allowance: String(Math.round(DEFAULT_ALLOWANCE[t] * 100)), extra: t === 'snake' ? '0' : undefined, mode: 'stableford' }]),
+      [...FIELD_GAMES, ...CONTEST_GAMES].map((t) => [t, { on: t === 'stableford', stake: '', allowance: String(Math.round(DEFAULT_ALLOWANCE[t] * 100)), extra: t === 'snake' ? '0' : undefined, mode: 'stableford' }]),
     ),
   )
   const [busy, setBusy] = useState(false)
@@ -129,12 +137,13 @@ export function CreateRound({ profile }: { profile: Profile }) {
     const code = newCode()
     const groups = groupIds.map((g) => ({ id: `g${g}`, players: rows.filter((r) => r.group === g).map((r) => r.id) }))
     const templates: GameTemplate[] = []
-    for (const t of FIELD_GAMES) {
+    for (const t of [...FIELD_GAMES, ...CONTEST_GAMES]) {
       const o = games[t]
       if (!o.on) continue
       const tp: GameTemplate = { type: t, allowance: Number(o.allowance) / 100, stake: Number(o.stake) || 0 }
       if (t === 'stroke' && o.mode === 'gross') tp.gross = true
       if (t === 'snake') tp.snakeGrowth = Number(o.extra) || 0
+      if (t === 'nearestPin' || t === 'longestDrive') tp.contestHoles = o.holes ?? defaultContestHoles(course, t)
       if (t === 'betterBall') tp.betterBallMode = o.mode === 'match' ? 'match' : 'stableford'
       if (t === 'foursomes' || t === 'greensomes') tp.pairMode = o.mode === 'match' || o.mode === 'stroke' ? o.mode : 'stableford'
       // No pair yet is fine: the organiser picks it once people have joined.
@@ -188,6 +197,132 @@ export function CreateRound({ profile }: { profile: Profile }) {
         }}
       />
     )
+
+  const gameCard = (t: GameType) => {
+    const o = games[t]
+    const isContest = t === 'nearestPin' || t === 'longestDrive'
+    const prizeHoles = isContest && course ? (o.holes ?? defaultContestHoles(course, t)) : []
+    return (
+      <div className={`game ${o.on ? 'on' : ''}`} key={t}>
+        <div className="game-head">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={o.on}
+              onChange={(e) => {
+                updGame(t, { on: e.target.checked })
+                // A pair plays one ball, so it can't play foursomes and greensomes at once.
+                if (e.target.checked && t === 'foursomes') updGame('greensomes', { on: false })
+                if (e.target.checked && t === 'greensomes') updGame('foursomes', { on: false })
+              }}
+            />
+            <strong>{GAME_LABELS[t]}</strong>
+          </label>
+          <button
+            type="button"
+            className={`info-btn ${rulesOpen === t ? 'on' : ''}`}
+            aria-expanded={rulesOpen === t}
+            aria-label={`How ${GAME_LABELS[t]} works`}
+            onClick={() => setRulesOpen(rulesOpen === t ? null : t)}
+          >
+            i
+          </button>
+        </div>
+        <p className="muted small">{HELP[t]}</p>
+        {rulesOpen === t && <RulesPanel type={t} />}
+        {o.on && t === 'wolf' && !groupSizes.includes(4) && <p className="muted small">Runs in every group that ends up with exactly 4 once people join.</p>}
+        {o.on && (t === 'foursomes' || t === 'greensomes') && o.mode === 'match' && !groupSizes.includes(4) && (
+          <p className="muted small">The match runs in every group that ends up with exactly 4 once people join.</p>
+        )}
+        {o.on && t === 'sixPoint' && !groupSizes.includes(3) && <p className="muted small">Runs in every group that ends up with exactly 3 once people join.</p>}
+        {o.on && (t === 'match' || t === 'nassau') && rows.length < 2 && (
+          <p className="muted small">Pick the two players from the groups screen once they've joined.</p>
+        )}
+        {o.on && isContest && !course && <p className="muted small">Choose a course to pick the prize holes.</p>}
+        {o.on && isContest && course && (
+          <div className="hole-pick" role="group" aria-label={`${GAME_LABELS[t]} prize holes`}>
+            {course.holes.map((h, i) => (
+              <button
+                type="button"
+                key={i}
+                className={prizeHoles.includes(i) ? 'on' : ''}
+                aria-pressed={prizeHoles.includes(i)}
+                onClick={() => updGame(t, { holes: prizeHoles.includes(i) ? prizeHoles.filter((x) => x !== i) : [...prizeHoles, i].sort((a, b) => a - b) })}
+              >
+                {h.n}
+                <small>Par {h.par_m}</small>
+              </button>
+            ))}
+          </div>
+        )}
+        {o.on && (
+          <div className="opts">
+            {t !== 'snake' && !isContest && !(t === 'stroke' && o.mode === 'gross') && (
+              <label>
+                Allowance %
+                <input inputMode="numeric" value={o.allowance} onChange={(e) => updGame(t, { allowance: e.target.value })} />
+              </label>
+            )}
+            <label>
+              £ {t === 'skins' ? 'per skin' : t === 'match' || t === 'nassau' || t === 'scramble' || o.mode === 'match' ? 'per bet' : t === 'stroke' || o.mode === 'stroke' ? 'per stroke' : t === 'snake' ? 'snake' : isContest ? 'per player, per prize' : 'per point'}
+              <input inputMode="decimal" value={o.stake} placeholder="0" onChange={(e) => updGame(t, { stake: e.target.value })} />
+            </label>
+            {t === 'stroke' && (
+              <label>
+                Scoring
+                <select value={o.mode === 'gross' ? 'gross' : 'net'} onChange={(e) => updGame(t, { mode: e.target.value as GameOpt['mode'] })}>
+                  <option value="net">Net</option>
+                  <option value="gross">Gross</option>
+                </select>
+              </label>
+            )}
+            {t === 'snake' && (
+              <label>
+                + £ per 3-putt
+                <input inputMode="decimal" value={o.extra} onChange={(e) => updGame(t, { extra: e.target.value })} />
+              </label>
+            )}
+            {t === 'betterBall' && (
+              <label>
+                Format
+                <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as 'stableford' | 'match' })}>
+                  <option value="stableford">Stableford</option>
+                  <option value="match">Match play</option>
+                </select>
+              </label>
+            )}
+            {(t === 'foursomes' || t === 'greensomes') && (
+              <label>
+                Format
+                <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as GameOpt['mode'] })}>
+                  <option value="stableford">Stableford</option>
+                  <option value="stroke">Stroke play</option>
+                  <option value="match">Match play</option>
+                </select>
+              </label>
+            )}
+            {(t === 'match' || t === 'nassau') && rows.length >= 2 && (
+              <>
+                {(['a', 'b'] as const).map((side) => (
+                  <label key={side}>
+                    {side === 'a' ? 'Player' : 'v'}
+                    <select value={o[side] ?? ''} onChange={(e) => updGame(t, { [side]: e.target.value })}>
+                      <option value="">Pick</option>
+                      {rows.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name || 'Unnamed'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="screen">
@@ -283,112 +418,11 @@ export function CreateRound({ profile }: { profile: Profile }) {
         <p className="muted small">Groups: {groupSizes.map((s, i) => `G${groupIds[i]} (${s})`).join(', ')}</p>
 
         <h2>Games</h2>
-        {FIELD_GAMES.map((t) => {
-          const o = games[t]
-          return (
-            <div className={`game ${o.on ? 'on' : ''}`} key={t}>
-              <div className="game-head">
-                <label className="check">
-                  <input
-                    type="checkbox"
-                    checked={o.on}
-                    onChange={(e) => {
-                      updGame(t, { on: e.target.checked })
-                      // A pair plays one ball, so it can't play foursomes and greensomes at once.
-                      if (e.target.checked && t === 'foursomes') updGame('greensomes', { on: false })
-                      if (e.target.checked && t === 'greensomes') updGame('foursomes', { on: false })
-                    }}
-                  />
-                  <strong>{GAME_LABELS[t]}</strong>
-                </label>
-                <button
-                  type="button"
-                  className={`info-btn ${rulesOpen === t ? 'on' : ''}`}
-                  aria-expanded={rulesOpen === t}
-                  aria-label={`How ${GAME_LABELS[t]} works`}
-                  onClick={() => setRulesOpen(rulesOpen === t ? null : t)}
-                >
-                  i
-                </button>
-              </div>
-              <p className="muted small">{HELP[t]}</p>
-              {rulesOpen === t && <RulesPanel type={t} />}
-              {o.on && t === 'wolf' && !groupSizes.includes(4) && <p className="muted small">Runs in every group that ends up with exactly 4 once people join.</p>}
-              {o.on && (t === 'foursomes' || t === 'greensomes') && o.mode === 'match' && !groupSizes.includes(4) && (
-                <p className="muted small">The match runs in every group that ends up with exactly 4 once people join.</p>
-              )}
-              {o.on && t === 'sixPoint' && !groupSizes.includes(3) && <p className="muted small">Runs in every group that ends up with exactly 3 once people join.</p>}
-              {o.on && (t === 'match' || t === 'nassau') && rows.length < 2 && (
-                <p className="muted small">Pick the two players from the groups screen once they've joined.</p>
-              )}
-              {o.on && (
-                <div className="opts">
-                  {t !== 'snake' && !(t === 'stroke' && o.mode === 'gross') && (
-                    <label>
-                      Allowance %
-                      <input inputMode="numeric" value={o.allowance} onChange={(e) => updGame(t, { allowance: e.target.value })} />
-                    </label>
-                  )}
-                  <label>
-                    £ {t === 'skins' ? 'per skin' : t === 'match' || t === 'nassau' || t === 'scramble' || o.mode === 'match' ? 'per bet' : t === 'stroke' || o.mode === 'stroke' ? 'per stroke' : t === 'snake' ? 'snake' : 'per point'}
-                    <input inputMode="decimal" value={o.stake} placeholder="0" onChange={(e) => updGame(t, { stake: e.target.value })} />
-                  </label>
-                  {t === 'stroke' && (
-                    <label>
-                      Scoring
-                      <select value={o.mode === 'gross' ? 'gross' : 'net'} onChange={(e) => updGame(t, { mode: e.target.value as GameOpt['mode'] })}>
-                        <option value="net">Net</option>
-                        <option value="gross">Gross</option>
-                      </select>
-                    </label>
-                  )}
-                  {t === 'snake' && (
-                    <label>
-                      + £ per 3-putt
-                      <input inputMode="decimal" value={o.extra} onChange={(e) => updGame(t, { extra: e.target.value })} />
-                    </label>
-                  )}
-                  {t === 'betterBall' && (
-                    <label>
-                      Format
-                      <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as 'stableford' | 'match' })}>
-                        <option value="stableford">Stableford</option>
-                        <option value="match">Match play</option>
-                      </select>
-                    </label>
-                  )}
-                  {(t === 'foursomes' || t === 'greensomes') && (
-                    <label>
-                      Format
-                      <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as GameOpt['mode'] })}>
-                        <option value="stableford">Stableford</option>
-                        <option value="stroke">Stroke play</option>
-                        <option value="match">Match play</option>
-                      </select>
-                    </label>
-                  )}
-                  {(t === 'match' || t === 'nassau') && rows.length >= 2 && (
-                    <>
-                      {(['a', 'b'] as const).map((side) => (
-                        <label key={side}>
-                          {side === 'a' ? 'Player' : 'v'}
-                          <select value={o[side] ?? ''} onChange={(e) => updGame(t, { [side]: e.target.value })}>
-                            <option value="">Pick</option>
-                            {rows.map((r) => (
-                              <option key={r.id} value={r.id}>
-                                {r.name || 'Unnamed'}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      ))}
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          )
-        })}
+        {FIELD_GAMES.map(gameCard)}
+
+        <h2>Side contests</h2>
+        <p className="muted small">Prizes on chosen holes, open to every player in the round. Add them alongside any game.</p>
+        {CONTEST_GAMES.map(gameCard)}
         {!course && <p className="muted small">Choose a course at the top to create the round.</p>}
         <button className="primary block" disabled={!valid || busy} onClick={create}>
           {busy ? 'Creating…' : 'Create round'}

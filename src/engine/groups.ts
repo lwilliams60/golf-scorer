@@ -10,6 +10,8 @@ export interface GameTemplate {
   betterBallMode?: 'stableford' | 'match'
   /** Foursomes and greensomes. */
   pairMode?: PairMode
+  /** Nearest the pin and longest drive: the prize holes (0-based). */
+  contestHoles?: number[]
   /** Match play and Nassau: the two players. */
   pair?: [string, string]
 }
@@ -71,6 +73,7 @@ export function expandGames(templates: GameTemplate[], groups: Group[]): GameCon
     const { type: t, pair, ...rest } = tp
     const b = { type: t, allowance: rest.allowance, stake: rest.stake, ...(rest.gross ? { gross: true } : {}) }
     if (t === 'stableford' || t === 'stroke' || t === 'skins') cfg.push({ id: t, players: all, ...b })
+    else if (t === 'nearestPin' || t === 'longestDrive') cfg.push({ id: t, players: all, ...b, contestHoles: rest.contestHoles ?? [] })
     else if (t === 'snake') cfg.push({ id: t, players: all, ...b, snakeGrowth: rest.snakeGrowth ?? 0 })
     else if (t === 'wolf') groups.filter((g) => g.players.length === 4).forEach((g) => cfg.push({ id: `wolf-${g.id}`, players: g.players, ...b }))
     else if (t === 'sixPoint') groups.filter((g) => g.players.length === 3).forEach((g) => cfg.push({ id: `six-${g.id}`, players: g.players, ...b, sixPointSplit: '420' }))

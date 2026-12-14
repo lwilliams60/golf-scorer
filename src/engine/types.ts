@@ -82,9 +82,13 @@ export type GameType =
   | 'snake'
   | 'foursomes'
   | 'greensomes'
+  | 'nearestPin'
+  | 'longestDrive'
 
 /** Foursomes and greensomes: Stableford, stroke play or a match between the two pairs in a group. */
 export type PairMode = 'stableford' | 'stroke' | 'match'
+
+export type ContestType = 'nearestPin' | 'longestDrive'
 
 export interface GameConfig {
   id: string
@@ -104,6 +108,8 @@ export interface GameConfig {
   betterBallMode?: 'stableford' | 'match'
   /** Foursomes and greensomes: how the pairs are scored. */
   pairMode?: PairMode
+  /** Nearest the pin and longest drive: the holes the prize is on (0-based). */
+  contestHoles?: number[]
   /** Six point split. */
   sixPointSplit?: '420' | '321'
 }
@@ -124,6 +130,8 @@ export interface Round {
   wolf: Record<string, (WolfChoice | null)[]>
   createdBy: string
   updatedAt: number
+  /** Side contests: distance per player per hole, by contest type. Feet for nearest the pin, yards for longest drive. */
+  contests?: Partial<Record<ContestType, Scores>>
   /** Head-to-head games still waiting for the organiser to pick the two players. */
   pairsToPick?: { type: 'match' | 'nassau'; pair?: [string, string] }[]
 }

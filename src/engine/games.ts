@@ -1,5 +1,5 @@
 import { holePar, holeSI, playingHandicap, strokesOnHole, courseHandicap, whsRound } from './handicap'
-import type { GameConfig, Player, Round } from './types'
+import type { ContestType, Course, GameConfig, Player, Round } from './types'
 
 export interface Standing {
   id: string
@@ -36,6 +36,8 @@ export const GAME_LABELS: Record<GameConfig['type'], string> = {
   snake: 'Snake',
   foursomes: 'Foursomes',
   greensomes: 'Greensomes',
+  nearestPin: 'Nearest the pin',
+  longestDrive: 'Longest drive',
 }
 
 export const DEFAULT_ALLOWANCE: Record<GameConfig['type'], number> = {
@@ -51,6 +53,8 @@ export const DEFAULT_ALLOWANCE: Record<GameConfig['type'], number> = {
   snake: 0,
   foursomes: 0.5,
   greensomes: 1,
+  nearestPin: 0,
+  longestDrive: 0,
 }
 
 const PICKUP = Number.POSITIVE_INFINITY
@@ -762,7 +766,7 @@ export function oneBallTeams(r: Round, groupPlayers: string[]): { team: string[]
 
 /** True if any game in the round needs this player's own score (not just a team score). */
 export function needsOwnScore(r: Round, pid: string): boolean {
-  const own = r.games.filter((g) => !ONE_BALL.includes(g.type) && g.type !== 'snake')
+  const own = r.games.filter((g) => !ONE_BALL.includes(g.type) && g.type !== 'snake' && !CONTESTS.includes(g.type as ContestType))
   if (own.some((g) => g.players.includes(pid))) return true
   // Only in one-ball games? Then the team score is all that's needed.
   return !r.games.some((g) => ONE_BALL.includes(g.type) && (g.teams ?? []).some((t) => t.includes(pid)))
@@ -773,6 +777,77 @@ export function holeEntered(r: Round, pid: string, i: number): boolean {
   if (needsOwnScore(r, pid)) return r.scores[pid]?.[i] != null
   const team = oneBallTeams(r, r.players.map((p) => p.id)).find((t) => t.team.includes(pid))
   return team ? r.teamScores[teamKey(team.team)]?.[i] != null : r.scores[pid]?.[i] != null
+}
+
+// ---------- Side contests: nearest the pin and longest drive ----------
+export const CONTESTS: ContestType[] = ['nearestPin', 'longestDrive']
+export const CONTEST_UNIT: Record<ContestType, string> = { nearestPin: 'ft', longestDrive: 'yds' }
+
+/** Default prize holes: every par 3 for nearest the pin; the first par 5 (or the longest hole) for longest drive. */
+export function defaultContestHoles(course: Course, type: ContestType): number[] {
+  const hs = course.holes.map((h, i) => ({ par: h.par_m, i, yds: course.tees[0]?.yards[i] ?? 0 }))
+  if (type === 'nearestPin') return hs.filter((h) => h.par === 3).map((h) => h.i)
+  const five = hs.find((h) => h.par === 5)
+  if (five) return [five.i]
+  const longest = hs.filter((h) => h.par >= 4).sort((a, b) => b.yds - a.yds)[0]
+  return longest ? [longest.i] : []
+}
+
+export function fmtDistance(type: ContestType, v: number) {
+  return `${Math.round(v * 10) / 10} ${CONTEST_UNIT[type]}`
+}
+
+/** Leader(s) on a contest hole across the whole field. Closest for nearest the pin, longest for longest drive. */
+export function contestLeaders(r: Round, type: ContestType, players: string[], i: number): { ids: string[]; best: number } | null {
+  const vals = players.map((p) => ({ p, v: r.contests?.[type]?.[p]?.[i] })).filter((x): x is { p: string; v: number } => x.v != null && x.v > 0)
+  if (!vals.length) return null
+  const best = type === 'nearestPin' ? Math.min(...vals.map((x) => x.v)) : Math.max(...vals.map((x) => x.v))
+  return { ids: vals.filter((x) => x.v === best).map((x) => x.p), best }
+}
+
+function contest(r: Round, g: GameConfig): GameResult {
+  const type = g.type as ContestType
+  const holes = g.contestHoles ?? []
+  const wins: Record<string, number> = {}
+  const detail: Record<string, string[]> = {}
+  const money: Record<string, number> = {}
+  const notes: (string | null)[] = r.course.holes.map(() => null)
+  const open: number[] = []
+  for (const i of holes) {
+    const lead = contestLeaders(r, type, g.players, i)
+    const hn = r.course.holes[i]?.n ?? i + 1
+    if (!lead) {
+      open.push(hn)
+      continue
+    }
+    const share = 1 / lead.ids.length
+    for (const p of lead.ids) {
+      wins[p] = (wins[p] ?? 0) + share
+      ;(detail[p] ??= []).push(`Hole ${hn} · ${fmtDistance(type, lead.best)}`)
+    }
+    notes[i] = `${lead.ids.map((p) => name(r, p)).join(' & ')} ${fmtDistance(type, lead.best)}`
+    // Everyone puts the stake in for each prize and the winner takes the pot. Ties share it.
+    if (g.stake) {
+      const pot = g.stake * g.players.length
+      for (const p of g.players) money[p] = (money[p] ?? 0) - g.stake + (lead.ids.includes(p) ? pot * share : 0)
+    }
+  }
+  const standings = Object.keys(wins).map((p) => ({
+    id: p,
+    label: name(r, p),
+    value: wins[p],
+    display: `${Math.round(wins[p] * 10) / 10} won`,
+    detail: detail[p].join(', '),
+  }))
+  const holeList = holes.map((i) => r.course.holes[i]?.n ?? i + 1).join(', ')
+  return {
+    game: g,
+    title: GAME_LABELS[type],
+    standings: sortStandings(standings, false),
+    money,
+    holeNotes: notes,
+    note: holes.length === 0 ? 'No prize holes chosen' : open.length ? `Prize holes ${holeList}. Still to play: ${open.join(', ')}` : `Prize holes ${holeList}`,
+  }
 }
 
 export function scoreGame(r: Round, g: GameConfig): GameResult {
@@ -800,5 +875,8 @@ export function scoreGame(r: Round, g: GameConfig): GameResult {
     case 'foursomes':
     case 'greensomes':
       return pairFormat(r, g)
+    case 'nearestPin':
+    case 'longestDrive':
+      return contest(r, g)
   }
 }
