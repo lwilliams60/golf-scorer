@@ -8,6 +8,7 @@ import { JoinRound } from './ui/JoinRound'
 import { RoundScreen } from './ui/RoundScreen'
 import { StatsScreen } from './ui/StatsScreen'
 import { PracticeScreen } from './ui/PracticeScreen'
+import { RoundsScreen } from './ui/RoundsScreen'
 import { CoachScreen } from './ui/CoachShare'
 import { SignInScreen } from './ui/SignInScreen'
 import { phoneSignIn, profileFromSession, saveProfileToAccount, useSession } from './store/auth'
@@ -65,5 +66,6 @@ export default function App() {
   if (route === 'round' && arg) return <RoundScreen code={arg} profile={profile} />
   if (route === 'stats') return <StatsScreen profile={profile} />
   if (route === 'practice') return <PracticeScreen profile={profile} />
+  if (route === 'rounds') return <RoundsScreen profile={profile} />
   return <HomeScreen profile={profile} />
 }

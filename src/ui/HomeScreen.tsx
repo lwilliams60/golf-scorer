@@ -2,10 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { type Profile } from '../store/profile'
 import { backend } from '../store/backend'
-import { deleteMyRound, isUnfinished, loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
+import { deleteMyRound, loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { focusAreas, summarise } from '../engine/stats'
-import { FocusList, KeyStats, money, shortDate } from './Insights'
-import { SwipeRow } from './SwipeRow'
+import { FocusList, KeyStats } from './Insights'
+import { RoundDock, RoundList } from './RoundList'
 import { TabBar } from './TabBar'
 
 function greeting() {
@@ -15,9 +15,7 @@ function greeting() {
 
 export function HomeScreen({ profile }: { profile: Profile }) {
   const [mine, setMine] = useState<MyRound[] | null>(null)
-  const [swiped, setSwiped] = useState<string | null>(null)
   const remove = async (code: string) => {
-    setSwiped(null)
     setMine((list) => (list ?? []).filter((m) => m.round.code !== code))
     await deleteMyRound(code, profile.id)
   }
@@ -87,62 +85,19 @@ export function HomeScreen({ profile }: { profile: Profile }) {
               <div className="sechead">
                 <h2>Recent rounds</h2>
               </div>
-              {mine!.slice(0, 5).map((m) => {
-                const row = (
-                  <>
-                    <span>
-                      <strong>{m.round.course.name}</strong>
-                      <span className="muted small">
-                        {shortDate(m.round.date)}
-                        {m.games ? ` · ${m.games}` : ''}
-                      </span>
-                    </span>
-                    <span>
-                      <strong style={{ fontSize: 17 }}>
-                        {m.facts.gross}
-                        {m.facts.holesPlayed < 18 ? ` (${m.facts.holesPlayed})` : ''}
-                      </strong>
-                      <span className={`small ${m.money > 0.001 ? 'good' : m.money < -0.001 ? 'bad' : 'muted'}`}>
-                        {m.points} pts
-                        {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
-                      </span>
-                    </span>
-                  </>
-                )
-                return isUnfinished(m) ? (
-                  <SwipeRow
-                    key={m.round.code}
-                    label={`unfinished round at ${m.round.course.name}`}
-                    open={swiped === m.round.code}
-                    onOpenChange={(o) => setSwiped(o ? m.round.code : null)}
-                    onOpen={() => go(`round/${m.round.code}`)}
-                    onDelete={() => remove(m.round.code)}
-                  >
-                    {row}
-                  </SwipeRow>
-                ) : (
-                  <button className="rrow" key={m.round.code} onClick={() => go(`round/${m.round.code}`)}>
-                    {row}
-                  </button>
-                )
-              })}
-              {mine!.slice(0, 5).some(isUnfinished) && <p className="muted small swipehint">Swipe left on an unfinished round to delete it.</p>}
+              <RoundList rounds={mine!.slice(0, 3)} onDelete={remove} />
+              {mine!.length > 3 && (
+                <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => go('rounds')}>
+                  See all {mine!.length} rounds ›
+                </button>
+              )}
             </section>
           </>
         )}
         {mine === null && <p className="muted">Loading your rounds…</p>}
         {backend.kind === 'local' && <p className="muted small">Test mode: rounds are saved on this phone only until live sync is switched on.</p>}
       </main>
-      <div className="dock ontabs">
-        <div>
-          <button className="primary" onClick={() => go('create')}>
-            Start a round
-          </button>
-          <button className="secondary" onClick={() => go('join')}>
-            Join with code
-          </button>
-        </div>
-      </div>
+      <RoundDock />
       <TabBar on="home" />
     </div>
   )

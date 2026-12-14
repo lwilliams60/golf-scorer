@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { go } from '../nav'
+import { isUnfinished, type MyRound } from '../store/history'
+import { money, shortDate } from './Insights'
+import { SwipeRow } from './SwipeRow'
+
+/** Round rows: tap to open, swipe an unfinished one left to delete it. */
+export function RoundList({ rounds, onDelete }: { rounds: MyRound[]; onDelete: (code: string) => void }) {
+  const [swiped, setSwiped] = useState<string | null>(null)
+  return (
+    <>
+      {rounds.map((m) => {
+        const row = (
+          <>
+            <span>
+              <strong>{m.round.course.name}</strong>
+              <span className="muted small">
+                {shortDate(m.round.date)}
+                {m.games ? ` · ${m.games}` : ''}
+              </span>
+            </span>
+            <span>
+              <strong style={{ fontSize: 17 }}>
+                {m.facts.gross}
+                {m.facts.holesPlayed < 18 ? ` (${m.facts.holesPlayed})` : ''}
+              </strong>
+              <span className={`small ${m.money > 0.001 ? 'good' : m.money < -0.001 ? 'bad' : 'muted'}`}>
+                {m.points} pts
+                {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
+              </span>
+            </span>
+          </>
+        )
+        return isUnfinished(m) ? (
+          <SwipeRow
+            key={m.round.code}
+            label={`unfinished round at ${m.round.course.name}`}
+            open={swiped === m.round.code}
+            onOpenChange={(o) => setSwiped(o ? m.round.code : null)}
+            onOpen={() => go(`round/${m.round.code}`)}
+            onDelete={() => {
+              setSwiped(null)
+              onDelete(m.round.code)
+            }}
+          >
+            {row}
+          </SwipeRow>
+        ) : (
+          <button className="rrow" key={m.round.code} onClick={() => go(`round/${m.round.code}`)}>
+            {row}
+          </button>
+        )
+      })}
+      {rounds.some(isUnfinished) && <p className="muted small swipehint">Swipe left on an unfinished round to delete it.</p>}
+    </>
+  )
+}
+
+/** Start a round / Join with code, pinned above the tab bar. */
+export function RoundDock() {
+  return (
+    <div className="dock ontabs">
+      <div>
+        <button className="primary" onClick={() => go('create')}>
+          Start a round
+        </button>
+        <button className="secondary" onClick={() => go('join')}>
+          Join with code
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -486,7 +486,7 @@ input::placeholder { color: #8E9A8C; }
 
 /* Bottom tab bar: Home, Practice, Stats. */
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 7; background: var(--hero); border-top: 1px solid var(--line); padding: 6px 8px env(safe-area-inset-bottom); }
-.tabbar > div { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+.tabbar > div { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); }
 .tabbar button { height: 56px; background: none; border: 0; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .tabbar button.on { color: var(--accent); font-weight: 800; }
 .dock.ontabs { bottom: calc(env(safe-area-inset-bottom) + 63px); padding-bottom: 10px; }
