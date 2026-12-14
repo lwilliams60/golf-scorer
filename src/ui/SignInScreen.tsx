@@ -157,7 +157,10 @@ export function SignInScreen() {
         {err && <p className="warn">{err}</p>}
         <p className="muted small" style={{ marginTop: 20 }}>
           We only use your {hasEmail ? 'email' : hasPhone ? 'number' : 'account details'} to sign you in. They're stored securely with your
-          account and never shown to other players.
+          account and never shown to other players.{' '}
+          <a href="/privacy.html" style={{ color: 'var(--accent)' }}>
+            Privacy policy
+          </a>
         </p>
       </main>
     </div>
