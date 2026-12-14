@@ -470,3 +470,16 @@ input::placeholder { color: #8E9A8C; }
 .share-app-icon.whatsapp { background: #25D366; }
 .share-app-icon.more { background: var(--card-2); color: var(--accent); border: 1px solid var(--line); font-size: 1.1rem; }
 .share-note { text-align: center; margin: 8px 16px 0; }
+.photo-btn { margin-top: 8px; }
+.photo-review { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.photo-review h3 { margin: 0 0 4px; font-size: 1rem; }
+.pr-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 0.9rem; }
+.pr-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 0.78rem; padding: 4px 4px 6px; }
+.pr-table td { padding: 3px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+.pr-table input { width: 100%; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink); font: inherit; }
+.pr-table td:nth-child(2) { width: 30%; }
+.pr-table td:nth-child(3) { width: 16%; white-space: nowrap; }
+.pr-table td:last-child { width: 32px; text-align: center; }
+.pr-avg { display: block; font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+.pr-actions { display: flex; gap: 8px; }
+.pr-actions button { flex: 1; }

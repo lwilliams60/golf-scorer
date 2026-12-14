@@ -6,6 +6,7 @@ import { summarise, type Summary } from '../engine/stats'
 import { clubKind, clubShort, parseSimCsv, simDrills, summariseClubs, type ClubSummary, type Drill } from '../engine/sim'
 import { addSession, allShots, loadSessions, removeSession } from '../store/sim'
 import { newId } from '../store/round'
+import { photoShots, readPhotoReply, type PhotoReading } from '../engine/photoRead'
 import { courseFacts, readCoachReply, type CoachReply, type CoachRequest } from '../engine/coachPrompt'
 import { shortDate } from './Insights'
 
@@ -14,6 +15,9 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
   const [mine, setMine] = useState<MyRound[]>([])
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null)
   const file = useRef<HTMLInputElement>(null)
+  const photo = useRef<HTMLInputElement>(null)
+  const [reading, setReading] = useState<PhotoReading | null>(null)
+  const [photoBusy, setPhotoBusy] = useState(false)
   useEffect(() => {
     loadMyRounds(profile).then(setMine)
   }, [profile])
@@ -34,6 +38,48 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
     setMsg({ text: `Added ${r.shots.length} shots with ${n} club${n === 1 ? '' : 's'} from ${r.source}.${r.skipped ? ` ${r.skipped} rows without a club or carry were skipped.` : ''}` })
   }
 
+  async function onPhoto(f: File) {
+    setMsg(null)
+    setReading(null)
+    setPhotoBusy(true)
+    try {
+      const image = await shrinkImage(f)
+      const r = await fetch('/api/sim-photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, mediaType: 'image/jpeg' }) })
+      const j = await r.json().catch(() => null)
+      const out = r.ok ? readPhotoReply(j) : null
+      if (out && out.rows.length) setReading(out)
+      else if (out) setMsg({ text: out.note || "No shot numbers could be read from that photo. Try a sharper, straight-on picture.", bad: true })
+      else
+        setMsg({
+          text:
+            j?.error === 'not_configured'
+              ? "Reading photos isn't switched on yet. You can still import a CSV file."
+              : j?.error === 'too_large'
+                ? 'That photo is too big. Try a screenshot or a smaller photo.'
+                : "Couldn't read that photo. Check your signal and try again.",
+          bad: true,
+        })
+    } catch {
+      setMsg({ text: "Couldn't open that image. Try a JPEG or PNG photo or screenshot.", bad: true })
+    }
+    setPhotoBusy(false)
+  }
+
+  function savePhoto(p: PhotoReading) {
+    const { shots, unknownClubs } = photoShots(p)
+    if (!shots.length) {
+      setMsg({ text: "None of those clubs were recognised. Check the club names, for example '7 Iron' or 'PW'.", bad: true })
+      return
+    }
+    addSession({ id: newId(), date: new Date().toISOString().slice(0, 10), source: 'Photo', fileName: 'photo', shots })
+    setSessions(loadSessions())
+    setReading(null)
+    const avg = p.rows.some((r) => r.average)
+    setMsg({
+      text: `Added ${shots.length} shots from your photo.${avg ? ' Some rows were averages, so spread for those clubs will show once you add individual shots.' : ''}${unknownClubs.length ? ` Skipped clubs not recognised: ${unknownClubs.join(', ')}.` : ''}`,
+    })
+  }
+
   return (
     <div className="screen">
       <header className="top">
@@ -46,8 +92,8 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
         <section className="card">
           <h2 className="ct">Import from your simulator</h2>
           <p className="muted small">
-            Export a session as a CSV file from TrackMan, Garmin R10, Rapsodo, Foresight, SkyTrak or most other launch monitors, then pick the file here. Metres are
-            converted to yards.
+            Export a session as a CSV file from TrackMan, Garmin R10, Rapsodo, Foresight, SkyTrak or most other launch monitors. Or take a photo of the bay
+            screen, or a screenshot of your app, and the AI reads the numbers. Metres are converted to yards.
           </p>
           <input
             ref={file}
@@ -63,6 +109,21 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
           <button className="primary block" onClick={() => file.current?.click()}>
             Choose CSV file
           </button>
+          <input
+            ref={photo}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) onPhoto(f)
+              e.target.value = ''
+            }}
+          />
+          <button className="secondary block photo-btn" disabled={photoBusy} onClick={() => photo.current?.click()}>
+            {photoBusy ? 'Reading your photo… (up to a minute)' : 'Take a photo or upload a screenshot'}
+          </button>
+          {reading && <PhotoReview reading={reading} onChange={setReading} onSave={savePhoto} onCancel={() => setReading(null)} />}
           {msg && <p className={`small ${msg.bad ? 'warn' : ''}`}>{msg.text}</p>}
           {sessions.length > 0 && (
             <details className="sessions">
@@ -155,7 +216,7 @@ function Bag({ clubs }: { clubs: ClubSummary[] }) {
                       <span className="bag-range" style={{ left: `${pos(c.sideLow!)}%`, width: `${Math.max(pos(c.sideHigh!) - pos(c.sideLow!), 1.5)}%` }} />
                       <span className={`bag-dot ${clubKind(c.club)}`} style={{ left: `${pos(c.sideBias!)}%` }} />
                     </span>
-                    <span className="bag-carry small">{c.sideHigh! - c.sideLow!} yds wide</span>
+                    <span className="bag-carry small">{c.sideHigh! - c.sideLow! > 0 ? `${c.sideHigh! - c.sideLow!} yds wide` : 'average only'}</span>
                   </div>
                 )
               })}
@@ -265,5 +326,85 @@ function AiCoach({ req }: { req: CoachRequest }) {
       )}
       {err && <p className="small warn">{err}</p>}
     </section>
+  )
+}
+
+/** Shrinks a photo to at most 2400 px on the long edge as a JPEG, and returns it as base64 without the data: prefix. */
+async function shrinkImage(f: File): Promise<string> {
+  const bmp = await createImageBitmap(f)
+  for (const [edge, q] of [
+    [2400, 0.85],
+    [1800, 0.8],
+    [1400, 0.75],
+  ] as const) {
+    const k = Math.min(1, edge / Math.max(bmp.width, bmp.height))
+    const c = document.createElement('canvas')
+    c.width = Math.round(bmp.width * k)
+    c.height = Math.round(bmp.height * k)
+    c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height)
+    const data = c.toDataURL('image/jpeg', q).split(',')[1]
+    if (data.length < 3_500_000) return data
+  }
+  throw new Error('too big')
+}
+
+function PhotoReview({
+  reading,
+  onChange,
+  onSave,
+  onCancel,
+}: {
+  reading: PhotoReading
+  onChange: (r: PhotoReading) => void
+  onSave: (r: PhotoReading) => void
+  onCancel: () => void
+}) {
+  const unit = reading.distanceUnit === 'metres' ? 'm' : 'yds'
+  const upd = (i: number, patch: Partial<PhotoReading['rows'][number]>) => onChange({ ...reading, rows: reading.rows.map((r, j) => (j === i ? { ...r, ...patch } : r)) })
+  return (
+    <div className="photo-review">
+      <h3>Check the numbers</h3>
+      <p className="muted small">
+        Read {reading.rows.length} row{reading.rows.length === 1 ? '' : 's'} in {reading.distanceUnit}. Fix anything that's wrong, or remove a row, before adding.
+        {reading.note ? ` ${reading.note}` : ''}
+      </p>
+      <table className="pr-table">
+        <thead>
+          <tr>
+            <th>Club</th>
+            <th>Carry ({unit})</th>
+            <th>Side</th>
+            <th aria-label="Remove" />
+          </tr>
+        </thead>
+        <tbody>
+          {reading.rows.map((r, i) => (
+            <tr key={i}>
+              <td>
+                <input value={r.club} aria-label="Club" onChange={(e) => upd(i, { club: e.target.value })} />
+                {r.average && <span className="pr-avg">avg{r.count ? ` of ${r.count}` : ''}</span>}
+              </td>
+              <td>
+                <input inputMode="decimal" aria-label="Carry" value={r.carry} onChange={(e) => upd(i, { carry: Number(e.target.value) || 0 })} />
+              </td>
+              <td className="muted small">{r.side == null ? '–' : r.side < 0 ? `${Math.abs(r.side)} L` : `${r.side} R`}</td>
+              <td>
+                <button className="link small" aria-label={`Remove ${r.club}`} onClick={() => onChange({ ...reading, rows: reading.rows.filter((_, j) => j !== i) })}>
+                  ✕
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="pr-actions">
+        <button className="secondary" onClick={onCancel}>
+          Discard
+        </button>
+        <button className="primary" disabled={!reading.rows.some((r) => r.carry > 0)} onClick={() => onSave({ ...reading, rows: reading.rows.filter((r) => r.carry > 0) })}>
+          Add these shots
+        </button>
+      </div>
+    </div>
   )
 }
