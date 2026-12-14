@@ -9,6 +9,7 @@ import { newId } from '../store/round'
 import { photoShots, readPhotoReply, type PhotoReading } from '../engine/photoRead'
 import { courseFacts, readCoachReply, type CoachReply, type CoachRequest } from '../engine/coachPrompt'
 import { shortDate } from './Insights'
+import { TabBar } from './TabBar'
 
 export function PracticeScreen({ profile }: { profile: Profile }) {
   const [sessions, setSessions] = useState(loadSessions)
@@ -83,32 +84,33 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
   return (
     <div className="screen">
       <header className="top">
-        <button className="link" onClick={() => go('stats')}>
-          ‹ Stats
-        </button>
-        <h1>Practice data</h1>
+        <h1>Practice</h1>
       </header>
-      <main className="pad practice">
+      <main className="pad practice withtabs">
+        {sessions.length === 0 && (
+          <section className="card how">
+            <h2 className="ct">Turn range sessions into a practice plan</h2>
+            <ol>
+              <li>
+                <strong>Add a range session</strong>
+                <span className="muted small">A photo of the TrackMan or simulator screen, a screenshot or the CSV file.</span>
+              </li>
+              <li>
+                <strong>See your real yardages</strong>
+                <span className="muted small">How far each club carries and how wide it goes, with mishits left out.</span>
+              </li>
+              <li>
+                <strong>Get drills that fit</strong>
+                <span className="muted small">For your long and approach game, using your range numbers and how you play on the course.</span>
+              </li>
+            </ol>
+          </section>
+        )}
         <section className="card">
-          <h2 className="ct">Import from your simulator</h2>
+          <h2 className="ct">{sessions.length ? 'Add another session' : 'Add your first session'}</h2>
           <p className="muted small">
-            Export a session as a CSV file from TrackMan, Garmin R10, Rapsodo, Foresight, SkyTrak or most other launch monitors. Or take a photo of the bay
-            screen, or a screenshot of your app, and the AI reads the numbers. Metres are converted to yards.
+            Snap the TrackMan or simulator screen, or upload a screenshot or CSV export. Works with TrackMan, Garmin R10, Rapsodo, Foresight, SkyTrak and most other launch monitors.
           </p>
-          <input
-            ref={file}
-            type="file"
-            accept=".csv,text/csv,text/plain"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) onFile(f)
-              e.target.value = ''
-            }}
-          />
-          <button className="primary block" onClick={() => file.current?.click()}>
-            Choose CSV file
-          </button>
           <input
             ref={photo}
             type="file"
@@ -120,8 +122,22 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
               e.target.value = ''
             }}
           />
-          <button className="secondary block photo-btn" disabled={photoBusy} onClick={() => photo.current?.click()}>
+          <button className="primary block photo-btn" disabled={photoBusy} onClick={() => photo.current?.click()}>
             {photoBusy ? 'Reading your photo… (up to a minute)' : 'Take a photo or upload a screenshot'}
+          </button>
+          <input
+            ref={file}
+            type="file"
+            accept=".csv,text/csv,text/plain"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) onFile(f)
+              e.target.value = ''
+            }}
+          />
+          <button className="secondary block" onClick={() => file.current?.click()}>
+            Upload a CSV file
           </button>
           {reading && <PhotoReview reading={reading} onChange={setReading} onSave={savePhoto} onCancel={() => setReading(null)} />}
           {msg && <p className={`small ${msg.bad ? 'warn' : ''}`}>{msg.text}</p>}
@@ -172,6 +188,7 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
           sessions.length > 0 && <p className="muted small">Each club needs at least 3 shots before it shows here.</p>
         )}
       </main>
+      <TabBar on="practice" />
     </div>
   )
 }

@@ -8,6 +8,7 @@ import { benchmarkFor, hcpLabel, playsLike, playsLikeLabel } from '../data/bench
 import { shortDate } from './Insights'
 import { ShareWithCoach } from './CoachShare'
 import { PracticeLink } from './PracticeScreen'
+import { TabBar } from './TabBar'
 import { CardIcon, ChipIcon, FlagIcon, PuttIcon, TeeIcon } from './GolfIcons'
 import { DistanceBars, FairwayGraphic, GreenGraphic, PuttingGraphic, Ring, TipBox, TrendLine } from './StatsCharts'
 
@@ -85,9 +86,6 @@ export function StatsScreen({ profile }: { profile: Profile }) {
   return (
     <div className="screen">
       <header className="top">
-        <button className="link" onClick={() => go('')}>
-          ‹ Back
-        </button>
         <h1>My stats</h1>
       </header>
       {mine && mine.length > 0 && (
@@ -113,7 +111,7 @@ export function StatsScreen({ profile }: { profile: Profile }) {
           </div>
         </div>
       )}
-      <main className="pad stack">
+      <main className="pad stack withtabs">
         {!mine && <p className="muted">Loading…</p>}
         {mine && mine.length === 0 && <p className="muted">Play a round and your stats will appear here.</p>}
         {mine && mine.length > 0 && (
@@ -126,6 +124,7 @@ export function StatsScreen({ profile }: { profile: Profile }) {
           </>
         )}
       </main>
+      <TabBar on="stats" />
     </div>
   )
 }

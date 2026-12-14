@@ -6,6 +6,7 @@ import { deleteMyRound, isUnfinished, loadMyRounds, SNAPSHOT, type MyRound } fro
 import { focusAreas, summarise } from '../engine/stats'
 import { FocusList, KeyStats, money, shortDate } from './Insights'
 import { SwipeRow } from './SwipeRow'
+import { TabBar } from './TabBar'
 
 function greeting() {
   const h = new Date().getHours()
@@ -56,7 +57,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           </svg>
         </button>
       </header>
-      <main className="pad stack withdock">
+      <main className="pad stack withdock withtabs">
         {mine && mine.length === 0 && (
           <section className="card">
             <strong>Your stats start here</strong>
@@ -132,7 +133,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
         {mine === null && <p className="muted">Loading your rounds…</p>}
         {backend.kind === 'local' && <p className="muted small">Test mode: rounds are saved on this phone only until live sync is switched on.</p>}
       </main>
-      <div className="dock">
+      <div className="dock ontabs">
         <div>
           <button className="primary" onClick={() => go('create')}>
             Start a round
@@ -142,6 +143,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           </button>
         </div>
       </div>
+      <TabBar on="home" />
     </div>
   )
 }
