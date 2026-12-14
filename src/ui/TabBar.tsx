@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { go } from '../nav'
 
-type TabId = 'home' | 'practice' | 'stats'
+type TabId = 'home' | 'rounds' | 'practice' | 'stats'
 
 const TABS: { id: TabId; label: string; to: string; icon: ReactNode }[] = [
   {
@@ -9,6 +9,17 @@ const TABS: { id: TabId; label: string; to: string; icon: ReactNode }[] = [
     label: 'Home',
     to: '',
     icon: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
+  },
+  {
+    id: 'rounds',
+    label: 'Rounds',
+    to: 'rounds',
+    icon: (
+      <>
+        <path d="M6 21V3" />
+        <path d="M6 4h11l-3 4 3 4H6" />
+      </>
+    ),
   },
   {
     id: 'practice',
@@ -30,7 +41,7 @@ const TABS: { id: TabId; label: string; to: string; icon: ReactNode }[] = [
   },
 ]
 
-/** The bottom bar that moves between the three main screens. */
+/** The bottom bar that moves between the four main screens. */
 export function TabBar({ on }: { on: TabId }) {
   return (
     <nav className="tabbar" aria-label="Main">
