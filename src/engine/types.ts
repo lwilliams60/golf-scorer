@@ -80,6 +80,11 @@ export type GameType =
   | 'sixPoint'
   | 'wolf'
   | 'snake'
+  | 'foursomes'
+  | 'greensomes'
+
+/** Foursomes and greensomes: Stableford, stroke play or a match between the two pairs in a group. */
+export type PairMode = 'stableford' | 'stroke' | 'match'
 
 export interface GameConfig {
   id: string
@@ -97,6 +102,8 @@ export interface GameConfig {
   snakeGrowth?: number
   /** Better ball: 'stableford' or 'match'. */
   betterBallMode?: 'stableford' | 'match'
+  /** Foursomes and greensomes: how the pairs are scored. */
+  pairMode?: PairMode
   /** Six point split. */
   sixPointSplit?: '420' | '321'
 }
@@ -111,7 +118,7 @@ export interface Round {
   groups: { id: string; players: string[]; scorer: string | null }[]
   games: GameConfig[]
   scores: Scores
-  /** Scramble team scores keyed by team key (player ids joined by '+'). */
+  /** One-ball team scores (scramble, foursomes, greensomes) keyed by team key (player ids joined by '+'). */
   teamScores: Scores
   stats: Stats
   wolf: Record<string, (WolfChoice | null)[]>

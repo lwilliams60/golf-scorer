@@ -2,7 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { courseHandicap, holePar, holeSI, playingHandicap, strokesOnHole, teeFor } from '../engine/handicap'
 import { TeeSelect } from './TeeSelect'
-import { currentWolf } from '../engine/games'
+import { currentWolf, GAME_LABELS, holeEntered, needsOwnScore, ONE_BALL, oneBallTeams } from '../engine/games'
 import { moneyTotals, roundResults, settle } from '../engine/settle'
 import { ShareCards } from './ShareCards'
 import type { ApproachBand, ApproachResult, HoleStats, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
@@ -110,7 +110,7 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
 // ---------------- Scorecard ----------------
 function firstOpenHole(round: Round, players: string[]) {
   const n = round.course.holes.length
-  for (let i = 0; i < n; i++) if (players.some((p) => round.scores[p]?.[i] == null)) return i
+  for (let i = 0; i < n; i++) if (players.some((p) => !holeEntered(round, p, i))) return i
   return n - 1
 }
 
@@ -147,10 +147,11 @@ function Scorecard({
   const meP = byId(me)
   const scorer = group.scorer
   const canScore = (pid: string) => (scorer ? scorer === me : pid === me)
-  const mainAllowance = round.games.find((g) => g.type !== 'snake')?.allowance ?? 1
+  const mainAllowance = round.games.find((g) => g.type !== 'snake' && !ONE_BALL.includes(g.type))?.allowance ?? 1
 
   const wolfGame = round.games.find((g) => g.type === 'wolf' && g.players.every((p) => group.players.includes(p)))
-  const scrambleTeam = round.games.find((g) => g.type === 'scramble')?.teams?.find((t) => t.join('+') === group.players.join('+'))
+  const teamBalls = oneBallTeams(round, group.players)
+  const ownRows = group.players.filter((p) => needsOwnScore(round, p))
   const myStats: HoleStats = round.stats[me]?.[hole] ?? {}
   const setStat = (patch: Partial<HoleStats>) => set(key.stat(me, hole), { ...myStats, ...patch })
 
@@ -167,7 +168,7 @@ function Scorecard({
       )}
       <div className="holestrip">
         {round.course.holes.map((x, i) => {
-          const done = group.players.every((p) => round.scores[p]?.[i] != null)
+          const done = group.players.every((p) => holeEntered(round, p, i))
           return (
             <button key={i} className={`${i === hole ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => setHole(i)}>
               {x.n}
@@ -206,22 +207,24 @@ function Scorecard({
 
       {wolfGame && <WolfPicker round={round} game={wolfGame} hole={hole} byId={byId} set={set} />}
 
-      {scrambleTeam ? (
-        <div className="prow-score">
+      {teamBalls.map(({ team, type }) => (
+        <div className={`prow-score ${team.includes(me) ? 'me' : ''}`} key={team.join('+')}>
           <div>
-            <strong>Team score</strong>
-            <div className="muted small">{scrambleTeam.map((p) => byId(p).name).join(' & ')}</div>
+            <strong>{type === 'scramble' ? 'Team score' : 'Pair score'}</strong>
+            <div className="muted small">
+              {team.map((p) => byId(p).name).join(' & ')} · {GAME_LABELS[type]}
+            </div>
           </div>
           <Stepper
-            value={round.teamScores[scrambleTeam.join('+')]?.[hole] ?? null}
+            value={round.teamScores[team.join('+')]?.[hole] ?? null}
             par={h.par_m}
-            disabled={!group.players.includes(me)}
-            onChange={(v) => set(key.team(scrambleTeam.join('+'), hole), v)}
+            disabled={scorer ? scorer !== me : !team.includes(me)}
+            onChange={(v) => set(key.team(team.join('+'), hole), v)}
           />
         </div>
-      ) : null}
+      ))}
 
-      {group.players.map((pid) => {
+      {ownRows.map((pid) => {
         const p = byId(pid)
         const ph = playingHandicap(round.course, p, mainAllowance)
         const strokes = strokesOnHole(ph, holeSI(h, p), n)
@@ -550,7 +553,7 @@ function Settle({ round }: { round: Round }) {
 function missingScores(round: Round, players: string[]) {
   const n = round.course.holes.length
   return players
-    .map((id) => ({ id, holes: Array.from({ length: n }, (_, i) => i).filter((i) => round.scores[id]?.[i] == null) }))
+    .map((id) => ({ id, holes: Array.from({ length: n }, (_, i) => i).filter((i) => !holeEntered(round, id, i)) }))
     .filter((m) => m.holes.length > 0)
 }
 

@@ -1,4 +1,4 @@
-import { holePar, holeSI, playingHandicap, strokesOnHole, courseHandicap } from './handicap'
+import { holePar, holeSI, playingHandicap, strokesOnHole, courseHandicap, whsRound } from './handicap'
 import type { GameConfig, Player, Round } from './types'
 
 export interface Standing {
@@ -34,6 +34,8 @@ export const GAME_LABELS: Record<GameConfig['type'], string> = {
   sixPoint: 'Six Point',
   wolf: 'Wolf',
   snake: 'Snake',
+  foursomes: 'Foursomes',
+  greensomes: 'Greensomes',
 }
 
 export const DEFAULT_ALLOWANCE: Record<GameConfig['type'], number> = {
@@ -47,6 +49,8 @@ export const DEFAULT_ALLOWANCE: Record<GameConfig['type'], number> = {
   sixPoint: 1,
   wolf: 1,
   snake: 0,
+  foursomes: 0.5,
+  greensomes: 1,
 }
 
 const PICKUP = Number.POSITIVE_INFINITY
@@ -623,6 +627,154 @@ function snake(r: Round, g: GameConfig): GameResult {
   }
 }
 
+// ---------- Foursomes and greensomes ----------
+/** Formats where a team plays one ball and enters one score per hole. */
+export const ONE_BALL: GameConfig['type'][] = ['scramble', 'foursomes', 'greensomes']
+
+/**
+ * Team handicap for a pair playing one ball (WHS Appendix C).
+ * Foursomes: the allowance (50% by default) of the pair's combined course handicaps.
+ * Greensomes: 60% of the lower course handicap plus 40% of the higher, times the allowance (100% by default).
+ */
+export function pairHandicap(r: Round, g: GameConfig, team: string[]): number {
+  if (g.gross) return 0
+  const chs = team.map((p) => courseHandicap(r.course, player(r, p))).sort((a, b) => a - b)
+  const raw = g.type === 'greensomes' ? (chs.length >= 2 ? 0.6 * chs[0] + 0.4 * chs[1] : chs[0]) : chs.reduce((a, b) => a + b, 0)
+  return whsRound(raw * g.allowance)
+}
+
+/** Team gross on a hole: null = not entered, Infinity = picked up. */
+function teamGross(r: Round, team: string[], i: number): number | null {
+  const v = r.teamScores[teamKey(team)]?.[i]
+  if (v == null) return null
+  return v === 0 ? PICKUP : v
+}
+
+function pairFormat(r: Round, g: GameConfig): GameResult {
+  const teams = g.teams ?? []
+  const mode = g.pairMode ?? 'stableford'
+  const label = GAME_LABELS[g.type]
+  const n = NHOLES(r)
+  const si = (i: number) => r.course.holes[i].si_m
+  const par = (i: number) => r.course.holes[i].par_m
+  const ths = teams.map((t) => pairHandicap(r, g, t))
+  const net = (t: string[], i: number, th: number) => {
+    const v = teamGross(r, t, i)
+    return v === null || v === PICKUP ? v : v - strokesOnHole(th, si(i), n)
+  }
+
+  if (mode === 'match' && teams.length === 2) {
+    const [ta, tb] = teams
+    const low = Math.min(...ths)
+    const [sa, sb] = ths.map((th) => th - low)
+    const holes: MatchHole[] = []
+    for (let i = 0; i < n; i++) {
+      const a = net(ta, i, sa)
+      const b = net(tb, i, sb)
+      if (a === null || b === null) holes.push({ result: null })
+      else holes.push({ result: a < b ? 1 : b < a ? -1 : 0 })
+    }
+    const st = matchStatus(holes, teamName(r, ta), teamName(r, tb))
+    const money: Record<string, number> = {}
+    matchMoney(st, ta, tb, g.stake, money)
+    const getter = sa > 0 ? `${teamName(r, ta)} get ${sa}` : sb > 0 ? `${teamName(r, tb)} get ${sb}` : 'Level'
+    return {
+      game: g,
+      title: `${label} match`,
+      standings: [
+        { id: teamKey(ta), label: teamName(r, ta), value: st.up, display: st.up > 0 ? `${st.up} up` : st.up === 0 ? 'AS' : '' },
+        { id: teamKey(tb), label: teamName(r, tb), value: -st.up, display: st.up < 0 ? `${-st.up} up` : st.up === 0 ? 'AS' : '' },
+      ].sort((x, y) => y.value - x.value),
+      money,
+      holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? teamName(r, ta) : teamName(r, tb))),
+      note: `${st.text} · ${getter}`,
+    }
+  }
+
+  const standings: Standing[] = []
+  const vals: Record<string, number> = {}
+  const members: Record<string, string[]> = {}
+  let allDone = true
+  teams.forEach((t, k) => {
+    const key = teamKey(t)
+    const th = ths[k]
+    members[key] = t
+    let pts = 0
+    let total = 0
+    let parSoFar = 0
+    let thru = 0
+    let nr = false
+    for (let i = 0; i < n; i++) {
+      const nv = net(t, i, th)
+      if (nv === null) continue
+      thru++
+      if (nv === PICKUP) {
+        nr = true
+        continue
+      }
+      pts += Math.max(0, par(i) + 2 - nv)
+      total += nv
+      parSoFar += par(i)
+    }
+    if (thru < n || nr) allDone = false
+    if (mode === 'stroke') {
+      const toPar = total - parSoFar
+      vals[key] = -total
+      standings.push({
+        id: key,
+        label: teamName(r, t),
+        value: nr ? 9999 : thru ? toPar : 9998,
+        display: nr ? 'NR' : thru === 0 ? '-' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `${toPar}`,
+        detail: nr ? 'Picked up' : `Net ${total} thru ${thru} · team h'cap ${th}`,
+      })
+    } else {
+      vals[key] = pts
+      standings.push({ id: key, label: teamName(r, t), value: pts, display: `${pts}`, detail: `thru ${thru} · team h'cap ${th}` })
+    }
+  })
+  let money: Record<string, number> = {}
+  if (g.stake && mode === 'stableford') money = pairwiseMoney(vals, g.stake, members)
+  if (g.stake && mode === 'stroke' && allDone) money = pairwiseMoney(vals, g.stake, members)
+  return {
+    game: g,
+    title: `${label} ${mode === 'stroke' ? 'stroke play' : 'Stableford'}`,
+    standings: sortStandings(standings, mode === 'stroke'),
+    money,
+    holeNotes: [],
+  }
+}
+
+/** Teams in this group that play one ball between them and enter a single score per hole. */
+export function oneBallTeams(r: Round, groupPlayers: string[]): { team: string[]; type: GameConfig['type'] }[] {
+  const out: { team: string[]; type: GameConfig['type'] }[] = []
+  const seen = new Set<string>()
+  for (const g of r.games) {
+    if (!ONE_BALL.includes(g.type)) continue
+    for (const t of g.teams ?? []) {
+      const k = teamKey(t)
+      if (seen.has(k) || !t.every((p) => groupPlayers.includes(p))) continue
+      seen.add(k)
+      out.push({ team: t, type: g.type })
+    }
+  }
+  return out
+}
+
+/** True if any game in the round needs this player's own score (not just a team score). */
+export function needsOwnScore(r: Round, pid: string): boolean {
+  const own = r.games.filter((g) => !ONE_BALL.includes(g.type) && g.type !== 'snake')
+  if (own.some((g) => g.players.includes(pid))) return true
+  // Only in one-ball games? Then the team score is all that's needed.
+  return !r.games.some((g) => ONE_BALL.includes(g.type) && (g.teams ?? []).some((t) => t.includes(pid)))
+}
+
+/** Has this player's score for the hole been entered, either their own or their team's one-ball score? */
+export function holeEntered(r: Round, pid: string, i: number): boolean {
+  if (needsOwnScore(r, pid)) return r.scores[pid]?.[i] != null
+  const team = oneBallTeams(r, r.players.map((p) => p.id)).find((t) => t.team.includes(pid))
+  return team ? r.teamScores[teamKey(team.team)]?.[i] != null : r.scores[pid]?.[i] != null
+}
+
 export function scoreGame(r: Round, g: GameConfig): GameResult {
   switch (g.type) {
     case 'stroke':
@@ -645,5 +797,8 @@ export function scoreGame(r: Round, g: GameConfig): GameResult {
       return wolf(r, g)
     case 'snake':
       return snake(r, g)
+    case 'foursomes':
+    case 'greensomes':
+      return pairFormat(r, g)
   }
 }

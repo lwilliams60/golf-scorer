@@ -1,4 +1,4 @@
-import type { GameConfig, GameType } from './types'
+import type { GameConfig, GameType, PairMode } from './types'
 
 /** How a game was set up, before it is laid out over the groups. */
 export interface GameTemplate {
@@ -8,6 +8,8 @@ export interface GameTemplate {
   gross?: boolean
   snakeGrowth?: number
   betterBallMode?: 'stableford' | 'match'
+  /** Foursomes and greensomes. */
+  pairMode?: PairMode
   /** Match play and Nassau: the two players. */
   pair?: [string, string]
 }
@@ -81,6 +83,17 @@ export function expandGames(templates: GameTemplate[], groups: Group[]): GameCon
       else {
         const teams = groups.flatMap((g) => (g.players.length >= 2 ? [g.players.slice(0, 2), ...(g.players.length >= 4 ? [g.players.slice(2, 4)] : [])] : []))
         cfg.push({ id: 'bb', players: all, teams, betterBallMode: 'stableford', ...b })
+      }
+    } else if (t === 'foursomes' || t === 'greensomes') {
+      const pairMode = rest.pairMode ?? 'stableford'
+      const prefix = t === 'foursomes' ? 'fs' : 'gs'
+      if (pairMode === 'match')
+        groups
+          .filter((g) => g.players.length === 4)
+          .forEach((g) => cfg.push({ id: `${prefix}-${g.id}`, players: g.players, teams: [g.players.slice(0, 2), g.players.slice(2)], pairMode, ...b }))
+      else {
+        const teams = groups.flatMap((g) => (g.players.length >= 2 ? [g.players.slice(0, 2), ...(g.players.length >= 4 ? [g.players.slice(2, 4)] : [])] : []))
+        cfg.push({ id: t, players: all, teams, pairMode, ...b })
       }
     } else if ((t === 'match' || t === 'nassau') && pair && all.includes(pair[0]) && all.includes(pair[1])) cfg.push({ id: t, players: [...pair], ...b })
   }

@@ -26,7 +26,7 @@ interface GameOpt {
   stake: string
   allowance: string
   extra?: string
-  mode?: 'stableford' | 'match' | 'net' | 'gross'
+  mode?: 'stableford' | 'match' | 'stroke' | 'net' | 'gross'
   a?: string
   b?: string
 }
@@ -52,13 +52,15 @@ function RulesPanel({ type }: { type: GameType }) {
   )
 }
 
-const FIELD_GAMES: GameType[] = ['stableford', 'stroke', 'skins', 'betterBall', 'wolf', 'sixPoint', 'snake', 'match', 'nassau', 'scramble']
+const FIELD_GAMES: GameType[] = ['stableford', 'stroke', 'skins', 'betterBall', 'foursomes', 'greensomes', 'wolf', 'sixPoint', 'snake', 'match', 'nassau', 'scramble']
 
 const HELP: Partial<Record<GameType, string>> = {
   stableford: 'Points per hole on net score. Whole field.',
   stroke: 'Lowest total wins, net or gross. Money is per stroke.',
   skins: 'Outright best net score wins the skin; ties carry over.',
   betterBall: 'Pairs within each group (1st & 2nd v 3rd & 4th).',
+  foursomes: 'Pairs within each group share one ball and take alternate shots.',
+  greensomes: 'Pairs both drive, pick the best, then take alternate shots.',
   wolf: 'Each group of exactly 4.',
   sixPoint: 'Each group of exactly 3. Win by 2 clear takes all 6.',
   snake: 'Last to three-putt pays everyone. Players log their own putts.',
@@ -134,6 +136,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
       if (t === 'stroke' && o.mode === 'gross') tp.gross = true
       if (t === 'snake') tp.snakeGrowth = Number(o.extra) || 0
       if (t === 'betterBall') tp.betterBallMode = o.mode === 'match' ? 'match' : 'stableford'
+      if (t === 'foursomes' || t === 'greensomes') tp.pairMode = o.mode === 'match' || o.mode === 'stroke' ? o.mode : 'stableford'
       // No pair yet is fine: the organiser picks it once people have joined.
       if ((t === 'match' || t === 'nassau') && o.a && o.b && o.a !== o.b) tp.pair = [o.a, o.b]
       templates.push(tp)
@@ -286,7 +289,16 @@ export function CreateRound({ profile }: { profile: Profile }) {
             <div className={`game ${o.on ? 'on' : ''}`} key={t}>
               <div className="game-head">
                 <label className="check">
-                  <input type="checkbox" checked={o.on} onChange={(e) => updGame(t, { on: e.target.checked })} />
+                  <input
+                    type="checkbox"
+                    checked={o.on}
+                    onChange={(e) => {
+                      updGame(t, { on: e.target.checked })
+                      // A pair plays one ball, so it can't play foursomes and greensomes at once.
+                      if (e.target.checked && t === 'foursomes') updGame('greensomes', { on: false })
+                      if (e.target.checked && t === 'greensomes') updGame('foursomes', { on: false })
+                    }}
+                  />
                   <strong>{GAME_LABELS[t]}</strong>
                 </label>
                 <button
@@ -302,6 +314,9 @@ export function CreateRound({ profile }: { profile: Profile }) {
               <p className="muted small">{HELP[t]}</p>
               {rulesOpen === t && <RulesPanel type={t} />}
               {o.on && t === 'wolf' && !groupSizes.includes(4) && <p className="muted small">Runs in every group that ends up with exactly 4 once people join.</p>}
+              {o.on && (t === 'foursomes' || t === 'greensomes') && o.mode === 'match' && !groupSizes.includes(4) && (
+                <p className="muted small">The match runs in every group that ends up with exactly 4 once people join.</p>
+              )}
               {o.on && t === 'sixPoint' && !groupSizes.includes(3) && <p className="muted small">Runs in every group that ends up with exactly 3 once people join.</p>}
               {o.on && (t === 'match' || t === 'nassau') && rows.length < 2 && (
                 <p className="muted small">Pick the two players from the groups screen once they've joined.</p>
@@ -315,7 +330,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
                     </label>
                   )}
                   <label>
-                    £ {t === 'skins' ? 'per skin' : t === 'match' || t === 'nassau' || t === 'scramble' ? 'per bet' : t === 'stroke' ? 'per stroke' : t === 'snake' ? 'snake' : 'per point'}
+                    £ {t === 'skins' ? 'per skin' : t === 'match' || t === 'nassau' || t === 'scramble' || o.mode === 'match' ? 'per bet' : t === 'stroke' || o.mode === 'stroke' ? 'per stroke' : t === 'snake' ? 'snake' : 'per point'}
                     <input inputMode="decimal" value={o.stake} placeholder="0" onChange={(e) => updGame(t, { stake: e.target.value })} />
                   </label>
                   {t === 'stroke' && (
@@ -338,6 +353,16 @@ export function CreateRound({ profile }: { profile: Profile }) {
                       Format
                       <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as 'stableford' | 'match' })}>
                         <option value="stableford">Stableford</option>
+                        <option value="match">Match play</option>
+                      </select>
+                    </label>
+                  )}
+                  {(t === 'foursomes' || t === 'greensomes') && (
+                    <label>
+                      Format
+                      <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as GameOpt['mode'] })}>
+                        <option value="stableford">Stableford</option>
+                        <option value="stroke">Stroke play</option>
                         <option value="match">Match play</option>
                       </select>
                     </label>
