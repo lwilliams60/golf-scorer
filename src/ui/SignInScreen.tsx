@@ -156,8 +156,8 @@ export function SignInScreen() {
 
         {err && <p className="warn">{err}</p>}
         <p className="muted small" style={{ marginTop: 20 }}>
-          We only use your {hasEmail ? 'email' : 'number'} to sign you in. It's stored securely with your account and never shown to other
-          players.
+          We only use your {hasEmail ? 'email' : hasPhone ? 'number' : 'account details'} to sign you in. They're stored securely with your
+          account and never shown to other players.
         </p>
       </main>
     </div>
