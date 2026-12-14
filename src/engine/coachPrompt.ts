@@ -3,8 +3,8 @@
  * Only golf numbers go to the coach: no names, emails or round codes.
  */
 import type { Summary } from './stats'
-import type { ClubSummary, Drill } from './sim'
-import { clubLabel } from './sim'
+import type { ClubSummary, Drill } from './sim.js'
+import { clubLabel } from './sim.js'
 
 export interface CoachRequest {
   handicapIndex: number

@@ -1,5 +1,5 @@
-import { holePar } from './handicap'
-import { benchmarkFor, hcpLabel } from '../data/benchmarks'
+import { holePar } from './handicap.js'
+import { benchmarkFor, hcpLabel } from '../data/benchmarks.js'
 import type { ApproachBand, ApproachResult, HoleStats, PuttBand, Round, TeeResult } from './types'
 
 /** Expected putts for a scratch-standard putter from the middle of each distance band (from published tour putting averages). */

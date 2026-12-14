@@ -3,7 +3,7 @@
  * and turning the numbers plus on-course stats into long game and approach drills.
  */
 import type { Summary } from './stats'
-import { APPROACH_BANDS } from './stats'
+import { APPROACH_BANDS } from './stats.js'
 import type { ApproachBand } from './types'
 
 export interface SimShot {
