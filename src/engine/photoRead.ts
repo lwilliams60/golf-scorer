@@ -2,7 +2,7 @@
  * Reading launch monitor numbers from a photo or screenshot. The server asks Claude to transcribe the
  * numbers into this shape; the app checks them and turns them into shots.
  */
-import { clubKey, type SimShot } from './sim'
+import { clubKey, type SimShot } from './sim.js'
 
 export const PHOTO_SYSTEM = `You read golf launch monitor and simulator data from photos and screenshots: TrackMan, Garmin, Rapsodo, Foresight, SkyTrak, Toptracer, Full Swing, Uneekor and similar, including photos of a bay screen taken at an angle.
 
