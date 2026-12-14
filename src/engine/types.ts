@@ -80,6 +80,15 @@ export type GameType =
   | 'sixPoint'
   | 'wolf'
   | 'snake'
+  | 'foursomes'
+  | 'greensomes'
+  | 'nearestPin'
+  | 'longestDrive'
+
+/** Foursomes and greensomes: Stableford, stroke play or a match between the two pairs in a group. */
+export type PairMode = 'stableford' | 'stroke' | 'match'
+
+export type ContestType = 'nearestPin' | 'longestDrive'
 
 export interface GameConfig {
   id: string
@@ -97,6 +106,12 @@ export interface GameConfig {
   snakeGrowth?: number
   /** Better ball: 'stableford' or 'match'. */
   betterBallMode?: 'stableford' | 'match'
+  /** Foursomes and greensomes: how the pairs are scored. */
+  pairMode?: PairMode
+  /** Texas scramble: 'match' plays two teams against each other, hole by hole. Default is stroke play. */
+  scrambleMode?: 'stroke' | 'match'
+  /** Nearest the pin and longest drive: the holes the prize is on (0-based). */
+  contestHoles?: number[]
   /** Six point split. */
   sixPointSplit?: '420' | '321'
 }
@@ -111,12 +126,16 @@ export interface Round {
   groups: { id: string; players: string[]; scorer: string | null }[]
   games: GameConfig[]
   scores: Scores
-  /** Scramble team scores keyed by team key (player ids joined by '+'). */
+  /** One-ball team scores (scramble, foursomes, greensomes) keyed by team key (player ids joined by '+'). */
   teamScores: Scores
   stats: Stats
   wolf: Record<string, (WolfChoice | null)[]>
   createdBy: string
   updatedAt: number
+  /** Side contests: distance per player per hole, by contest type. Feet for nearest the pin, yards for longest drive. */
+  contests?: Partial<Record<ContestType, Scores>>
+  /** Set when this round is a session of a team event. */
+  event?: { code: string; session: string }
   /** Head-to-head games still waiting for the organiser to pick the two players. */
   pairsToPick?: { type: 'match' | 'nassau'; pair?: [string, string] }[]
 }

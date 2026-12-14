@@ -127,6 +127,50 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     pickUp: 'Only putts count. Each player logs their own putts on the hole screen.',
     money: 'The holder pays the stake to each other player. You can add an amount for every three-putt, so the snake grows as the round goes on.',
   },
+  foursomes: {
+    summary: 'Pairs play one ball between them, taking alternate shots.',
+    howItWorks: [
+      'One partner tees off on the odd holes and the other on the even holes, whoever played the last shot on the hole before.',
+      'After the tee shot the partners take turns hitting the same ball until it is holed. The pair records one score per hole.',
+      'Within each group, players 1 and 2 are a pair and players 3 and 4 are the other. Play it as Stableford, stroke play or a match between the two pairs.',
+    ],
+    handicaps: "The pair plays off 50% of their combined course handicaps, the WHS allowance for foursomes. In a match, the pair with the higher team handicap gets the difference.",
+    pickUp: 'Tap the pair score again to mark P/U. In Stableford that hole scores 0 points, in a match it loses the hole, and in stroke play the pair has no return.',
+    money: 'Stableford: per point of difference between pairs. Stroke play: per stroke, once every pair finishes. Match play: the winning pair collects the stake from the losing pair.',
+  },
+  greensomes: {
+    summary: 'Both partners tee off, pick the better drive, then play alternate shots.',
+    howItWorks: [
+      'Both players tee off on every hole. The pair chooses the better drive.',
+      'The player whose drive was not chosen plays the second shot, then the partners alternate until the ball is holed. The pair records one score per hole.',
+      'Within each group, players 1 and 2 are a pair and players 3 and 4 are the other. Play it as Stableford, stroke play or a match between the two pairs.',
+    ],
+    handicaps: "60% of the lower course handicap plus 40% of the higher, the WHS allowance for greensomes. In a match, the pair with the higher team handicap gets the difference.",
+    pickUp: 'Tap the pair score again to mark P/U. In Stableford that hole scores 0 points, in a match it loses the hole, and in stroke play the pair has no return.',
+    money: 'Stableford: per point of difference between pairs. Stroke play: per stroke, once every pair finishes. Match play: the winning pair collects the stake from the losing pair.',
+  },
+  nearestPin: {
+    summary: 'A prize for the tee shot that finishes closest to the hole.',
+    howItWorks: [
+      'Choose the prize holes when you set up the round. Every par 3 is picked to start with.',
+      'Your tee shot has to finish on the green to count. Measure it and enter the distance in feet on the hole screen.',
+      'Each group enters its own distances, and the closest in the whole field wins, so a later group can still take it.',
+    ],
+    handicaps: 'No handicaps. Closest is closest.',
+    pickUp: 'Only the tee shot counts, so your score on the hole makes no difference. Missed the green? Leave it blank.',
+    money: 'Everyone puts in the stake for each prize hole and the winner takes the pot. A tie shares it.',
+  },
+  longestDrive: {
+    summary: 'A prize for the longest tee shot that finishes on the fairway.',
+    howItWorks: [
+      'Choose the prize holes when you set up the round. The first par 5 is picked to start with.',
+      'Your drive has to finish on the fairway to count. Enter how far it went in yards on the hole screen.',
+      'Each group enters its own drives, and the longest in the whole field wins.',
+    ],
+    handicaps: 'No handicaps. Longest is longest.',
+    pickUp: 'Only the drive counts, so your score on the hole makes no difference. Missed the fairway? Leave it blank.',
+    money: 'Everyone puts in the stake for each prize hole and the winner takes the pot. A tie shares it.',
+  },
 }
 
 export const GAME_RULE_SOURCES: [string, string][] = [
@@ -134,6 +178,7 @@ export const GAME_RULE_SOURCES: [string, string][] = [
   ['Golf Monthly: What is Stableford in golf?', 'https://www.golfmonthly.com/features/the-game/stableford-explained-77797'],
   ['Golf Monthly: How does four-ball better-ball work?', 'https://www.golfmonthly.com/features/the-game/what-is-four-balls-in-golf-245076'],
   ['USGA: Appendix C, handicap allowances', 'https://www.usga.org/content/usga/home-page/handicapping/roh/Content/rules/Appendix C Handicap Allowances.htm'],
+  ['National Club Golfer: What are the handicap allowances in golf?', 'https://www.nationalclubgolfer.com/whs/world-handicap-system-handicap-allowances/'],
   ['National Club Golfer: Texas scramble explained', 'https://www.nationalclubgolfer.com/club/texas-scramble-golf-format-explained'],
   ['National Club Golfer: Skins explained', 'https://www.nationalclubgolfer.com/club/skins-golf-format-explained'],
   ['National Club Golfer: Nassau explained', 'https://www.nationalclubgolfer.com/club/nassau-golf-format-explained'],

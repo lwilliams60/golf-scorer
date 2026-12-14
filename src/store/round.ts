@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Course, GameConfig, HoleStats, Player, Round, WolfChoice } from '../engine/types'
+import type { ContestType, Course, GameConfig, HoleStats, Player, Round, WolfChoice } from '../engine/types'
 import { backend, localBackend, type Entries } from './backend'
 import { expandGames, placeGroups, type GameTemplate } from '../engine/groups'
 
@@ -12,6 +12,8 @@ export interface Setup {
   createdBy: string
   /** How each game was set up. When present, games are laid out again as players join or move. */
   templates?: GameTemplate[]
+  /** Set when the round is a session of a team event. */
+  event?: { code: string; session: string }
 }
 
 export type StoredPlayer = Player & {
@@ -32,6 +34,8 @@ export const key = {
   scorer: (gid: string) => `scorer|${gid}`,
   /** Players for a match play or Nassau game, picked by the organiser after people have joined. */
   pair: (type: string) => `pair|${type}`,
+  /** Nearest the pin or longest drive distance for a player on a hole. */
+  contest: (type: string, pid: string, i: number) => `c|${type}|${pid}|${i}`,
 }
 
 export function assemble(code: string, e: Entries): Round | null {
@@ -44,6 +48,7 @@ export function assemble(code: string, e: Entries): Round | null {
   const wolf: Round['wolf'] = {}
   const scorers: Record<string, string | null> = {}
   const pairs: Record<string, [string, string]> = {}
+  const contests: NonNullable<Round['contests']> = {}
   const n = setup.course.holes.length
   const arr = <T,>(m: Record<string, T[]>, id: string, fill: T) => (m[id] ??= Array.from({ length: n }, () => fill))
   for (const [k, v] of Object.entries(e)) {
@@ -56,6 +61,10 @@ export function assemble(code: string, e: Entries): Round | null {
     else if (kind === 'w') arr(wolf, a, null as WolfChoice | null)[i] = v as WolfChoice | null
     else if (kind === 'scorer') scorers[a] = v as string | null
     else if (kind === 'pair') pairs[a] = v as [string, string]
+    else if (kind === 'c') {
+      const [, type, pid, hole] = k.split('|')
+      arr((contests[type as ContestType] ??= {}), pid, null as number | null)[Number(hole)] = v as number | null
+    }
   }
   const groups = placeGroups(setup.groups, players)
   const order = groups.flatMap((g) => g.players)
@@ -78,8 +87,10 @@ export function assemble(code: string, e: Entries): Round | null {
     teamScores,
     stats,
     wolf,
+    contests,
     createdBy: setup.createdBy,
     pairsToPick,
+    ...(setup.event ? { event: setup.event } : {}),
     updatedAt: Date.now(),
   }
 }
@@ -150,8 +161,9 @@ export function pendingCount() {
   return readQueue().length
 }
 
-// ---------- React hook ----------
-export function useRound(code: string) {
+// ---------- React hooks ----------
+/** Every entry stored under a code, kept live. Used for rounds and team events. */
+export function useEntries(code: string) {
   const [entries, setEntries] = useState<Entries | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'offline'>('loading')
   const [pending, setPending] = useState(pendingCount())
@@ -242,6 +254,11 @@ export function useRound(code: string) {
     [code],
   )
 
+  return { entries, status, set, pending }
+}
+
+export function useRound(code: string) {
+  const { entries, status, set, pending } = useEntries(code)
   const round = entries ? assemble(code, entries) : null
   return { round, status, set, pending }
 }

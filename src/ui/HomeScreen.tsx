@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
-import { type Profile } from '../store/profile'
+import { recentEvents, type Profile } from '../store/profile'
 import { backend } from '../store/backend'
 import { deleteMyRound, isUnfinished, loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { focusAreas, summarise } from '../engine/stats'
@@ -26,6 +26,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
       .catch(() => setMine([]))
   }, [profile])
 
+  const [events] = useState(recentEvents)
   const last = useMemo(() => (mine ?? []).slice(0, SNAPSHOT), [mine])
   const summary = useMemo(() => summarise(last.map((m) => m.facts)), [last])
   const focus = useMemo(() => focusAreas(summary, profile.handicapIndex), [summary, profile.handicapIndex])
@@ -130,6 +131,28 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           </>
         )}
         {mine === null && <p className="muted">Loading your rounds…</p>}
+        <section className="stack" style={{ gap: 10 }}>
+          <div className="sechead">
+            <h2>Team events</h2>
+          </div>
+          {events.map((e) => (
+            <button className="rrow" key={e.code} onClick={() => go(`event/${e.code}`)}>
+              <span>
+                <strong>{e.name}</strong>
+                <span className="muted small">Code {e.code}</span>
+              </span>
+              <span aria-hidden="true">›</span>
+            </button>
+          ))}
+          <button className="secondary block" style={{ marginTop: 0 }} onClick={() => go('event-new')}>
+            {events.length ? 'Start another team event' : 'Start a team event'}
+          </button>
+          {events.length === 0 && (
+            <p className="muted small" style={{ margin: 0 }}>
+              Two teams, several sessions of four-ball, foursomes, greensomes, scramble or singles, and a live points board. For 2 to 32 players.
+            </p>
+          )}
+        </section>
         {backend.kind === 'local' && <p className="muted small">Test mode: rounds are saved on this phone only until live sync is switched on.</p>}
       </main>
       <div className="dock">
