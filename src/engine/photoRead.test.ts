@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { photoShots, readPhotoReply } from './photoRead'
+import { mergeReadings, photoShots, readPhotoReply } from './photoRead'
 import { summariseClubs } from './sim'
 
 describe('photo reading', () => {
@@ -24,5 +24,30 @@ describe('photo reading', () => {
     const [dr] = summariseClubs(shots)
     expect(dr.carry).toBe(219)
     expect(dr.sideHigh! - dr.sideLow!).toBe(0)
+  })
+})
+
+describe('several screenshots', () => {
+  const row = (club: string, carry: number) => ({ club, carry, average: false })
+  it('joins rows in order and keeps one unit', () => {
+    const m = mergeReadings([
+      { distanceUnit: 'yards', note: 'Page 1', rows: [row('7 Iron', 150)] },
+      { distanceUnit: 'yards', note: 'Page 1', rows: [row('PW', 110), row('PW', 112)] },
+    ])!
+    expect(m.distanceUnit).toBe('yards')
+    expect(m.rows.map((r) => r.carry)).toEqual([150, 110, 112])
+    expect(m.note).toBe('Page 1')
+  })
+  it('turns metres into yards when screenshots disagree', () => {
+    const m = mergeReadings([
+      { distanceUnit: 'yards', note: '', rows: [row('7 Iron', 150)] },
+      { distanceUnit: 'metres', note: '', rows: [{ ...row('7 Iron', 137), side: -5 }] },
+    ])!
+    expect(m.distanceUnit).toBe('yards')
+    expect(m.rows[1].carry).toBeCloseTo(149.8, 1)
+    expect(m.rows[1].side).toBeCloseTo(-5.5, 1)
+  })
+  it('returns nothing for no readings', () => {
+    expect(mergeReadings([])).toBeNull()
   })
 })

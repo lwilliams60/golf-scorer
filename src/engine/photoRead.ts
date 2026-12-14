@@ -112,3 +112,18 @@ export function photoShots(p: PhotoReading): { shots: SimShot[]; unknownClubs: s
   }
   return { shots, unknownClubs }
 }
+
+/**
+ * Joins the readings from several screenshots of one session into one table.
+ * If they disagree on units, metres are turned into yards so every row matches.
+ */
+export function mergeReadings(list: PhotoReading[]): PhotoReading | null {
+  if (!list.length) return null
+  const unit = list.every((p) => p.distanceUnit === list[0].distanceUnit) ? list[0].distanceUnit : 'yards'
+  const yd = (x: number | undefined) => (x == null ? x : Math.round(x * 1.0936 * 10) / 10)
+  const rows = list.flatMap((p) =>
+    p.distanceUnit === unit ? p.rows : p.rows.map((r) => ({ ...r, carry: yd(r.carry)!, total: yd(r.total), side: yd(r.side) })),
+  )
+  const notes = [...new Set(list.map((p) => p.note.trim()).filter(Boolean))]
+  return { distanceUnit: unit, note: notes.join(' '), rows }
+}

@@ -6,7 +6,7 @@ import { summarise, type Summary } from '../engine/stats'
 import { clubKind, clubShort, parseSimCsv, simDrills, summariseClubs, type ClubSummary, type Drill } from '../engine/sim'
 import { addSession, allShots, loadSessions, removeSession } from '../store/sim'
 import { newId } from '../store/round'
-import { photoShots, readPhotoReply, type PhotoReading } from '../engine/photoRead'
+import { mergeReadings, photoShots, readPhotoReply, type PhotoReading } from '../engine/photoRead'
 import { courseFacts, readCoachReply, type CoachReply, type CoachRequest } from '../engine/coachPrompt'
 import { shortDate } from './Insights'
 import { TabBar } from './TabBar'
@@ -18,7 +18,7 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
   const file = useRef<HTMLInputElement>(null)
   const photo = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState<PhotoReading | null>(null)
-  const [photoBusy, setPhotoBusy] = useState(false)
+  const [photoBusy, setPhotoBusy] = useState(0)
   useEffect(() => {
     loadMyRounds(profile).then(setMine)
   }, [profile])
@@ -39,31 +39,56 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
     setMsg({ text: `Added ${r.shots.length} shots with ${n} club${n === 1 ? '' : 's'} from ${r.source}.${r.skipped ? ` ${r.skipped} rows without a club or carry were skipped.` : ''}` })
   }
 
-  async function onPhoto(f: File) {
+  async function onPhotos(files: File[]) {
     setMsg(null)
     setReading(null)
-    setPhotoBusy(true)
-    try {
-      const image = await shrinkImage(f)
-      const r = await fetch('/api/sim-photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, mediaType: 'image/jpeg' }) })
-      const j = await r.json().catch(() => null)
-      const out = r.ok ? readPhotoReply(j) : null
-      if (out && out.rows.length) setReading(out)
-      else if (out) setMsg({ text: out.note || "No shot numbers could be read from that photo. Try a sharper, straight-on picture.", bad: true })
-      else
-        setMsg({
-          text:
-            j?.error === 'not_configured'
-              ? "Reading photos isn't switched on yet. You can still import a CSV file."
-              : j?.error === 'too_large'
-                ? 'That photo is too big. Try a screenshot or a smaller photo.'
-                : "Couldn't read that photo. Check your signal and try again.",
-          bad: true,
-        })
-    } catch {
-      setMsg({ text: "Couldn't open that image. Try a JPEG or PNG photo or screenshot.", bad: true })
+    // Up to 10 screenshots of one session; each is read on its own so no request gets too big.
+    const list = files.slice(0, 10)
+    setPhotoBusy(list.length)
+    const fails: string[] = []
+    let lastError = ''
+    const readings: (PhotoReading | null)[] = await Promise.all(
+      list.map(async (f, i) => {
+        try {
+          const image = await shrinkImage(f)
+          const r = await fetch('/api/sim-photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, mediaType: 'image/jpeg' }) })
+          const j = await r.json().catch(() => null)
+          const out = r.ok ? readPhotoReply(j) : null
+          if (!out) {
+            lastError = j?.error ?? ''
+            fails.push(list.length > 1 ? `photo ${i + 1}` : 'that photo')
+          }
+          return out
+        } catch {
+          lastError = 'open'
+          fails.push(list.length > 1 ? `photo ${i + 1}` : 'that photo')
+          return null
+        }
+      }),
+    )
+    setPhotoBusy(0)
+    const ok = readings.filter((x): x is PhotoReading => x != null)
+    const merged = mergeReadings(ok)
+    if (merged && merged.rows.length) {
+      setReading(merged)
+      if (fails.length) setMsg({ text: `Couldn't read ${fails.join(', ')}. Try adding ${fails.length === 1 ? 'it' : 'them'} again after saving these.`, bad: true })
+      return
     }
-    setPhotoBusy(false)
+    if (merged) {
+      setMsg({ text: merged.note || `No shot numbers could be read from ${list.length > 1 ? 'those photos' : 'that photo'}. Try a sharper, straight-on picture.`, bad: true })
+      return
+    }
+    setMsg({
+      text:
+        lastError === 'not_configured'
+          ? "Reading photos isn't switched on yet. You can still import a CSV file."
+          : lastError === 'too_large'
+            ? 'That photo is too big. Try a screenshot or a smaller photo.'
+            : lastError === 'open'
+              ? "Couldn't open that image. Try a JPEG or PNG photo or screenshot."
+              : `Couldn't read ${list.length > 1 ? 'those photos' : 'that photo'}. Check your signal and try again.`,
+      bad: true,
+    })
   }
 
   function savePhoto(p: PhotoReading) {
@@ -77,7 +102,7 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
     setReading(null)
     const avg = p.rows.some((r) => r.average)
     setMsg({
-      text: `Added ${shots.length} shots from your photo.${avg ? ' Some rows were averages, so spread for those clubs will show once you add individual shots.' : ''}${unknownClubs.length ? ` Skipped clubs not recognised: ${unknownClubs.join(', ')}.` : ''}`,
+      text: `Added ${shots.length} shots to your bag.${avg ? ' Some rows were averages, so spread for those clubs will show once you add individual shots.' : ''}${unknownClubs.length ? ` Skipped clubs not recognised: ${unknownClubs.join(', ')}.` : ''}`,
     })
   }
 
@@ -115,16 +140,18 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
             ref={photo}
             type="file"
             accept="image/*"
+            multiple
             hidden
             onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) onPhoto(f)
+              const fs = Array.from(e.target.files ?? [])
+              if (fs.length) onPhotos(fs)
               e.target.value = ''
             }}
           />
-          <button className="primary block photo-btn" disabled={photoBusy} onClick={() => photo.current?.click()}>
-            {photoBusy ? 'Reading your photo… (up to a minute)' : 'Take a photo or upload a screenshot'}
+          <button className="primary block photo-btn" disabled={photoBusy > 0} onClick={() => photo.current?.click()}>
+            {photoBusy ? `Reading ${photoBusy > 1 ? `${photoBusy} photos` : 'your photo'}… (up to a minute)` : 'Take a photo or upload screenshots'}
           </button>
+          <p className="muted small photo-hint">Long report? Pick all the screenshots at once (up to 10) and they're joined into one session.</p>
           <input
             ref={file}
             type="file"
