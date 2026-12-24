@@ -29,7 +29,7 @@ export const CHECKS: Record<Angle, Record<string, Check[]>> = {
     ],
     P4: [
       { look: 'Posture', good: 'back angle close to address, hips still the same distance from the ball', work: 'clearly standing up, or hips moved towards the ball' },
-      { look: 'Shaft', good: 'points roughly along the target line, a little left of it when short of level', work: 'well across the line or well laid off, and still off plane at P5 or P6' },
+      { look: 'Shaft', good: 'points roughly along the target line, a little laid off is normal when short of level', work: 'well across the line or well laid off, and still off plane at P5 or P6' },
       { look: 'Lead wrist and face', good: 'back of the lead wrist about in line with the forearm, face close to matching it', work: 'clearly cupped with an open face, or bowed with a shut one, when start direction or curve agrees' },
     ],
     P5: [
@@ -44,7 +44,7 @@ export const CHECKS: Record<Angle, Record<string, Check[]>> = {
       { look: 'Posture', good: 'back angle near address, hips back and opening', work: 'standing up with the hips closer to the ball' },
       { look: 'Shaft', good: 'close to its address angle, a little higher is normal', work: 'handle much higher than at address' },
     ],
-    P8: [{ look: 'Club path', good: 'the club swings back to the inside with the chest turning', work: 'hands thrown well out towards the target line, or dragged sharply left' }],
+    P8: [{ look: 'Club path', good: 'the club swings back to the inside with the chest turning', work: 'hands thrown well out towards the target line, or dragged sharply across the body' }],
     P9: [{ look: 'Plane', good: 'the club exits over the lead shoulder area with the back still a little tilted', work: 'arms pulled in and bent close to the body' }],
     P10: [{ look: 'Balance', good: 'tall, steady and on the lead foot', work: 'falling towards the ball or back' }],
   },
