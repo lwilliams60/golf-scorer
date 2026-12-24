@@ -11,6 +11,9 @@ export function scoreName(gross: number | null | undefined, par: number): string
   return ({ [-2]: 'Eagle', [-1]: 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double' } as Record<number, string>)[d]
 }
 
+/** Longest video clip, in seconds: long enough for the shot and the reaction. */
+export const MAX_SECS = 30
+
 export const CLIP_LABELS: Record<ClipLabel, string> = { great: 'Great shot', funny: 'Funny', lucky: 'Lucky', shank: 'Shank' }
 
 /** The player, hole and score a clip goes with. The score is read live, so correcting it corrects the clip too. */
