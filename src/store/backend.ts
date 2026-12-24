@@ -145,3 +145,5 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 // PKCE keeps Google and Apple sign-in tokens out of the # part of the address, which the app uses for screens.
 export const sb: SupabaseClient | null = url && key ? createClient(url, key, { auth: { flowType: 'pkce' } }) : null
 export const backend: Backend = sb ? supabaseBackend(sb) : localBackend
+/** Address and key for calling Supabase Storage directly. */
+export const storageUrl = (path: string) => ({ url: `${url}/storage/v1/${path}`, apikey: key ?? '' })

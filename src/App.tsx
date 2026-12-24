@@ -13,6 +13,7 @@ import { CoachScreen } from './ui/CoachShare'
 import { SignInScreen } from './ui/SignInScreen'
 import { nameFromSession, profileFromSession, signInOn, saveProfileToAccount, useSession } from './store/auth'
 import { saveProfile } from './store/profile'
+import { startSending } from './store/clips'
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash.slice(1))
@@ -33,6 +34,10 @@ export default function App() {
   const hash = useHash()
   const [route, arg] = hash.split('/')
   const session = useSession()
+
+  // Clips added with no signal go when it returns, whichever screen is open.
+  const ready = Boolean(profile && (session || !signInOn))
+  useEffect(() => (ready ? startSending() : undefined), [ready])
 
   // Signed in on a new phone: pick up name and handicap from the account.
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Course, GameConfig, HoleStats, Player, Round, WolfChoice } from '../engine/types'
+import type { Clip, ClipReactions, Course, GameConfig, HoleStats, Player, Reaction, Round, WolfChoice } from '../engine/types'
 import { backend, localBackend, type Entries } from './backend'
 import { expandGames, placeGroups, type GameTemplate } from '../engine/groups'
 
@@ -32,6 +32,8 @@ export const key = {
   scorer: (gid: string) => `scorer|${gid}`,
   /** Players for a match play or Nassau game, picked by the organiser after people have joined. */
   pair: (type: string) => `pair|${type}`,
+  clip: (id: string) => `clip|${id}`,
+  reaction: (clipId: string, pid: string) => `react|${clipId}|${pid}`,
 }
 
 export function assemble(code: string, e: Entries): Round | null {
@@ -44,6 +46,8 @@ export function assemble(code: string, e: Entries): Round | null {
   const wolf: Round['wolf'] = {}
   const scorers: Record<string, string | null> = {}
   const pairs: Record<string, [string, string]> = {}
+  const clips: Clip[] = []
+  const reactions: Record<string, ClipReactions> = {}
   const n = setup.course.holes.length
   const arr = <T,>(m: Record<string, T[]>, id: string, fill: T) => (m[id] ??= Array.from({ length: n }, () => fill))
   for (const [k, v] of Object.entries(e)) {
@@ -56,9 +60,16 @@ export function assemble(code: string, e: Entries): Round | null {
     else if (kind === 'w') arr(wolf, a, null as WolfChoice | null)[i] = v as WolfChoice | null
     else if (kind === 'scorer') scorers[a] = v as string | null
     else if (kind === 'pair') pairs[a] = v as [string, string]
+    // A removed clip is kept as null so every phone hears about it.
+    else if (kind === 'clip' && v) clips.push(v as Clip)
+    else if (kind === 'react' && v) {
+      const r = (reactions[a] ??= { love: [], funny: [] })
+      for (const kindOf of ['love', 'funny'] as Reaction[]) if ((v as Partial<Record<Reaction, boolean>>)[kindOf]) r[kindOf].push(b)
+    }
   }
   const groups = placeGroups(setup.groups, players)
   const order = groups.flatMap((g) => g.players)
+  clips.sort((x, y) => y.at - x.at)
   players.sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id))
   const templates = setup.templates?.map((t) => (pairs[t.type] ? { ...t, pair: pairs[t.type] } : t))
   const games = templates ? expandGames(templates, groups) : setup.games
@@ -79,6 +90,8 @@ export function assemble(code: string, e: Entries): Round | null {
     stats,
     wolf,
     createdBy: setup.createdBy,
+    clips: clips.filter((c) => c.hole < n && players.some((p) => p.id === c.player)),
+    reactions,
     pairsToPick,
     updatedAt: Date.now(),
   }
@@ -142,6 +155,14 @@ export async function write(code: string, k: string, v: unknown) {
   await flushQueue()
 }
 
+/** Write something from outside the round screen (a clip that has finished sending) and show it there straight away. */
+export async function writeAndShow(code: string, k: string, v: unknown) {
+  const sent = write(code, k, v)
+  window.dispatchEvent(new CustomEvent<QueuedWrite>(ENTRY_EVENT, { detail: { code, k, v } }))
+  await sent
+}
+const ENTRY_EVENT = 'golf:entry'
+
 export async function writeMany(code: string, entries: Entries) {
   for (const [k, v] of Object.entries(entries)) await write(code, k, v)
 }
@@ -189,6 +210,13 @@ export function useRound(code: string) {
     })()
     let unsub = backend.subscribe(code, apply)
     const unsubLocal = backend.kind === 'local' ? () => {} : localBackend.subscribe(code, apply)
+    const shown = (ev: Event) => {
+      const w = (ev as CustomEvent<QueuedWrite>).detail
+      if (w.code !== code) return
+      ref.current = { ...ref.current, [w.k]: w.v }
+      setEntries(ref.current)
+    }
+    window.addEventListener(ENTRY_EVENT, shown)
     // Safety net for when a phone sleeps or loses signal and misses live updates:
     // re-read the round from the server and reconnect the live feed.
     const refresh = async () => {
@@ -227,6 +255,7 @@ export function useRound(code: string) {
       unsub()
       unsubLocal()
       clearInterval(tick)
+      window.removeEventListener(ENTRY_EVENT, shown)
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', wake)
     }
