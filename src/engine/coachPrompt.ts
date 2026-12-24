@@ -63,9 +63,10 @@ Prefer the 2 to 4 changes that would save the most shots for a player of this ha
 
 Write in plain British English for a club golfer, with no jargon left unexplained. Keep the summary to two sentences.`
 
-export function coachUserMessage(r: CoachRequest): string {
+/** The player's numbers in words, shared by the practice coach and the swing coach. */
+export function coachDataLines(r: Pick<CoachRequest, 'handicapIndex' | 'clubs' | 'course'>): string[] {
   const pct = (x: number | null) => (x == null ? 'not logged' : `${Math.round(x * 100)}%`)
-  const lines: string[] = [`Handicap index: ${r.handicapIndex}`, '', 'Launch monitor, per club (carry in yards; side: negative is left):']
+  const lines: string[] = [`Handicap index: ${r.handicapIndex}`, '', r.clubs.length ? 'Launch monitor, per club (carry in yards; side: negative is left):' : 'No launch monitor numbers yet.']
   for (const c of r.clubs) {
     const bits = [
       `${clubLabel(c.club)}: ${c.shots} shots`,
@@ -89,6 +90,11 @@ export function coachUserMessage(r: CoachRequest): string {
     for (const b of c.approachByBand) lines.push(`- From ${b.band} yds: ${b.greens} of ${b.shots} greens, most common miss ${b.topMiss ?? 'none'}`)
     if (c.sgTee != null || c.sgApproach != null) lines.push(`- Estimated shots gained a round against scratch: tee ${c.sgTee ?? 'n/a'}, approach ${c.sgApproach ?? 'n/a'}`)
   } else lines.push('No on-course stats yet.')
+  return lines
+}
+
+export function coachUserMessage(r: CoachRequest): string {
+  const lines = coachDataLines(r)
   lines.push('', `Drills already shown: ${r.ruleDrills.length ? r.ruleDrills.join('; ') : 'none'}`)
   return lines.join('\n')
 }
