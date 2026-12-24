@@ -69,7 +69,7 @@ async function upload(path: string, body: Blob, onProgress?: (p: number) => void
     x.setRequestHeader('content-type', body.type)
     x.setRequestHeader('cache-control', 'max-age=31536000')
     // A stalled connection must not block the clips behind it.
-    x.timeout = 180_000
+    x.timeout = 300_000
     x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total)
     x.onload = () => {
       if (x.status < 300) return resolve()

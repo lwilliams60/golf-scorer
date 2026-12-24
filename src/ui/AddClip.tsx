@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Clip, ClipLabel, Round } from '../engine/types'
-import { CLIP_LABELS, clipFacts } from '../engine/scoreName'
+import { CLIP_LABELS, clipFacts, MAX_SECS } from '../engine/scoreName'
 import { shareClip } from '../store/clips'
 import type { Profile } from '../store/profile'
 import { CameraIcon, CloseIcon, FlipIcon, PhotosIcon, VideoIcon } from './ClipBits'
 
-const MAX_SECS = 15
 type Step = { at: 'choose' } | { at: 'record' } | { at: 'share'; file: Blob; kind: 'video' | 'photo'; from: 'record' | 'choose' }
 
 /** Add a photo or video of one player on one hole: record it, take a photo or choose from the camera roll. */

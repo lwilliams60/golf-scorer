@@ -1,7 +1,7 @@
 /** Gets photos and videos small enough to send from a golf course. Loaded only when someone adds a clip. */
 import { ALL_FORMATS, BlobSource, BufferTarget, canEncodeAudio, CanvasSink, Conversion, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output } from 'mediabunny'
+import { MAX_SECS } from '../engine/scoreName'
 
-export const MAX_SECS = 15
 /** Matches the limit on the clips store in supabase/clips.sql. */
 const MAX_BYTES = 25 * 1024 * 1024
 const LONG_SIDE = 1280
@@ -54,7 +54,7 @@ async function shrink(file: Blob, start: number, onProgress: (p: number) => void
       const w = await track.getDisplayWidth()
       const h = await track.getDisplayHeight()
       const f = Math.min(1, LONG_SIDE / Math.max(w, h))
-      return { width: even(w * f), height: even(h * f), fit: 'contain', codec, bitrate: 2_300_000, frameRate: 30 }
+      return { width: even(w * f), height: even(h * f), fit: 'contain', codec, bitrate: 2_000_000, frameRate: 30 }
     },
     audio: aac ? { codec: 'aac', bitrate: 96_000 } : {},
   })

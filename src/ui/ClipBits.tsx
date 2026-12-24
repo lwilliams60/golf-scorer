@@ -54,6 +54,23 @@ export const MoreIcon = () => (
     <circle cx="19" cy="12" r="1.200" />
   </Icon>
 )
+export const PauseIcon = ({ size = 14 }: { size?: number }) => (
+  <Icon size={size} fill="currentColor">
+    <path d="M7 5.500h3v13H7zM14 5.500h3v13h-3z" />
+  </Icon>
+)
+/** A circular arrow, pointing back or forward. */
+export const SkipIcon = ({ back }: { back?: boolean }) => (
+  <svg aria-hidden="true" width={30} height={30} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <g transform={back ? undefined : 'matrix(-1 0 0 1 24 0)'}>
+      <path d="M5.500 7.500A8.500 8.500 0 1 1 3.500 13" />
+      <path d="M5 3.500v4.500h4.500" />
+    </g>
+    <text x="12" y="15.800" textAnchor="middle" fontSize="8.500" fontWeight="800" fill="currentColor" stroke="none">
+      5
+    </text>
+  </svg>
+)
 export const PlayIcon = ({ size = 14 }: { size?: number }) => (
   <Icon size={size} fill="currentColor">
     <path d="M8 5.500v13l10.500-6.500z" />

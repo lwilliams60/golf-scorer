@@ -46,14 +46,14 @@ Coach links keep working without an account. Players can delete their account fr
 
 ## Shot videos
 
-Tap the camera beside a player's score to record up to 15 seconds, take a photo or pick from the camera roll. Clips are
+Tap the camera beside a player's score to record up to 30 seconds, take a photo or pick from the camera roll. Clips are
 tagged with the player, hole and score, and show in the Moments tab, on the leaderboard and on each player's scorecard.
 
 - Run `supabase/clips.sql` once, after `auth.sql`, **before** deploying. It adds a private store that only players who
   joined the round can open. Without accounts (`VITE_SIGNIN`) the camera and Moments tab stay hidden.
-- Phones shrink each video to 720p MP4 (about 4 to 5 MB for 15 seconds) before sending. Clips wait on the phone when
+- Phones shrink each video to 720p MP4 (up to about 8 MB for 30 seconds) before sending. Clips wait on the phone when
   there's no signal and send when it returns.
-- Supabase's free plan holds about 200 clips. Clips are kept until someone removes them.
+- Supabase's free plan holds about 130 full-length clips. Clips are kept until someone removes them.
 - In test mode clips stay on one device.
 
 ## Course search

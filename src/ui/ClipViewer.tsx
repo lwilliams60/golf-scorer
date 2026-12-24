@@ -3,7 +3,7 @@ import type { Clip, Reaction, Round } from '../engine/types'
 import { CLIP_LABELS, clipFacts } from '../engine/scoreName'
 import { mediaPath, removeClip, useClipUrl } from '../store/clips'
 import { key } from '../store/round'
-import { CloseIcon, HeartIcon, LaughIcon, MoreIcon } from './ClipBits'
+import { CloseIcon, HeartIcon, LaughIcon, MoreIcon, PauseIcon, PlayIcon, SkipIcon } from './ClipBits'
 
 type SetEntry = (k: string, v: unknown) => Promise<void>
 
@@ -62,6 +62,8 @@ export function ClipViewer({
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
+      // The arrow keys move the timeline while it's selected.
+      if (e.target instanceof HTMLInputElement) return
       if (e.key === 'ArrowRight') go(1)
       if (e.key === 'ArrowLeft') go(-1)
     }
@@ -162,6 +164,9 @@ function Media({ round, clip }: { round: Round; clip: Clip }) {
   const [retry, setRetry] = useState(0)
   const [broken, setBroken] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [at, setAt] = useState(0)
+  const [length, setLength] = useState(clip.secs ?? 0)
   const url = useClipUrl(mediaPath(round.code, clip), retry)
   const video = useRef<HTMLVideoElement>(null)
 
@@ -176,6 +181,19 @@ function Media({ round, clip }: { round: Round; clip: Clip }) {
       v.play().catch(() => {})
     })
   }, [url])
+
+  const toggle = () => {
+    const v = video.current
+    if (!v) return
+    if (v.paused) v.play().catch(() => {})
+    else v.pause()
+  }
+  const seek = (t: number) => {
+    const v = video.current
+    if (!v) return
+    v.currentTime = Math.max(0, Math.min(length, t))
+    setAt(v.currentTime)
+  }
 
   if (url === '' || broken)
     return (
@@ -196,17 +214,42 @@ function Media({ round, clip }: { round: Round; clip: Clip }) {
   if (clip.kind === 'photo') return <img className="clip-media" src={url} alt={clip.caption ?? 'Photo from the round'} onError={() => setBroken(true)} />
   return (
     <>
-      <video
-        ref={video}
-        className="clip-media"
-        src={url}
-        playsInline
-        loop
-        muted={muted}
-        aria-label="Tap to pause or play"
-        onError={() => setBroken(true)}
-        onClick={() => (video.current?.paused ? video.current.play() : video.current?.pause())}
-      />
+      <div className="clip-stage">
+        <video
+          ref={video}
+          className="clip-media"
+          src={url}
+          playsInline
+          muted={muted}
+          onError={() => setBroken(true)}
+          onClick={toggle}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)}
+          onDurationChange={(e) => Number.isFinite(e.currentTarget.duration) && setLength(e.currentTarget.duration)}
+        />
+        {!playing && (
+          <button className="big-play" aria-label="Play" onClick={toggle}>
+            <PlayIcon size={40} />
+          </button>
+        )}
+      </div>
+      <div className="clip-controls">
+        <button aria-label="Back 5 seconds" onClick={() => seek((video.current?.currentTime ?? 0) - 5)}>
+          <SkipIcon back />
+        </button>
+        <button aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>
+          {playing ? <PauseIcon size={28} /> : <PlayIcon size={28} />}
+        </button>
+        <button aria-label="Forward 5 seconds" onClick={() => seek((video.current?.currentTime ?? 0) + 5)}>
+          <SkipIcon />
+        </button>
+        <input type="range" aria-label="Timeline" min={0} max={length || 1} step={0.05} value={Math.min(at, length || 1)} onChange={(e) => seek(Number(e.target.value))} />
+        <span className="clip-time">
+          {clock(at)} / {clock(length)}
+        </span>
+      </div>
       {muted && (
         <button
           className="clip-pill sound"
@@ -221,3 +264,5 @@ function Media({ round, clip }: { round: Round; clip: Clip }) {
     </>
   )
 }
+
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
