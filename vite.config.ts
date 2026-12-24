@@ -9,7 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       // Pages that aren't the app (like the privacy policy) must open as themselves, not as the app.
-      workbox: { navigateFallbackDenylist: [/^\/privacy\.html$/] },
+      // The swing reader is 11 MB, so it's fetched when a swing is added rather than saved on every phone.
+      workbox: { navigateFallbackDenylist: [/^\/privacy\.html$/], globIgnores: ['**/node_modules/**/*', '**/vision_wasm*'] },
       manifest: {
         name: 'Golf Scorer',
         short_name: 'Golf',

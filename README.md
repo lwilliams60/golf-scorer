@@ -56,6 +56,17 @@ tagged with the player, hole and score, and show in the Moments tab, on the lead
 - Supabase's free plan holds about 130 full-length clips. Clips are kept until someone removes them.
 - In test mode clips stay on one device.
 
+## Swing review
+
+Practice > Swing review reads a down-the-line or face-on video on the phone, finds P1 to P10, lets the player correct
+them, then sends ten stills plus their launch monitor and course numbers to `api/swing.ts` for one priority and a drill.
+
+- Body tracking is MediaPipe Pose Landmarker (Apache 2.0). The model is in `src/assets`, and both it and the tracking code are
+  served by the app and loaded only when a swing is added.
+- `@mediapipe/tasks-vision` is pinned to 0.10.35 on purpose: versions 1.0.0 and later report usage to Google.
+- What the coach counts as good or needing work at each position is written down in `src/engine/swingChecks.ts`. Change it there.
+- Needs `ANTHROPIC_API_KEY` in Vercel, like the practice coach. With accounts on, only signed-in players can use it.
+
 ## Course search
 
 New round searches every course saved in the app (the shared `library` entries in Supabase). If a course isn't there,

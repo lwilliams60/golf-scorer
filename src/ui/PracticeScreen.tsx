@@ -9,6 +9,7 @@ import { newId } from '../store/round'
 import { mergeReadings, photoShots, readPhotoReply, type PhotoReading } from '../engine/photoRead'
 import { courseFacts, readCoachReply, type CoachReply, type CoachRequest } from '../engine/coachPrompt'
 import { shortDate } from './Insights'
+import { SwingCard } from './SwingReview'
 import { TabBar } from './TabBar'
 
 export function PracticeScreen({ profile }: { profile: Profile }) {
@@ -194,6 +195,8 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
             </details>
           )}
         </section>
+
+        <SwingCard handicapIndex={profile.handicapIndex} clubs={clubs} course={courseFacts(course)} />
 
         {clubs.length > 0 ? (
           <>
