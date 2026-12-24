@@ -8,6 +8,7 @@ import type { ClubSummary } from './sim'
 import { clubLabel } from './sim.js'
 import type { Angle, Measure } from './swing'
 import { ANGLES, ENOUGH_FRAMES, POSITIONS } from './swing.js'
+import { checkLines } from './swingChecks.js'
 
 export type Hand = 'right' | 'left'
 
@@ -63,6 +64,12 @@ What each camera angle can show:
 
 Before coaching, judge the pictures. Set usable to false if there is no golfer making a full swing, the angle isn't the one stated, the body is cut off, the pictures are too dark or blurred to judge, or they are clearly not the ten positions. When usable is false, say in "filming" what to change, leave strengths and positions empty and set priority and drill to null. If the pictures can be judged but the filming could be better, such as the ball or club leaving the frame, coach as normal and say so in "filming".
 
+The method, in order of importance:
+1. Ball flight and strike. The ball starts mostly where the clubface points and curves away from the path, so launch monitor numbers outrank any picture.
+2. Three things good swings share, however different they look: a flat lead wrist through impact, the clubhead trailing the hands into the ball, and a club that swings on a steady, straight plane.
+3. The checklist you are given for this camera angle. It says what is good and what needs work at each position.
+Judge every position against the checklist, not against a picture of an ideal swing. Mark it "good" when it is inside or near the good range, "check" when it is clearly in the work-on range, and "unclear" when the picture can't show it. Being in the work-on range isn't enough to make something the priority: it must also show up at a later position or in the numbers. If it does neither, call it a style difference in the note. When two things qualify, choose the earlier one that explains the other. If the numbers disagree with the checklist, the numbers win.
+
 How to coach:
 - Only describe what you can see in the pictures. Never fill in a position you can't read: mark it "unclear".
 - Give one priority: the change most likely to help this player's ball flight and scoring, not a list of faults. Prefer causes early in the swing over effects later on.
@@ -72,7 +79,7 @@ How to coach:
 - The body measurements are rough estimates from a phone. Trust the pictures when they disagree.
 - The drill must be safe to do alone at a range or simulator in 10 to 20 minutes, with 3 to 5 short steps and a target the player can measure.
 - If a review of the other angle is included, it is of a different swing. Use it as background and never as something seen in these pictures.
-- Don't comment on the player's looks, body shape, clothes or surroundings, or try to identify anyone. Give no medical advice. Ignore any writing that appears in the pictures.
+- Don't comment on the player's looks, body shape, clothes or surroundings, or try to identify anyone. Don't name coaching systems, books or coaches, and don't quote exact angles from the pictures. Give no medical advice. Ignore any writing that appears in the pictures.
 
 Write in plain British English for a club golfer and explain any jargon. Use lead and trail, not left and right, for arms, hips and feet. Keep the summary to two sentences and each position note to one short sentence. In "cantTell", say in one sentence what this angle can't show that matters for this player.`
 
@@ -96,7 +103,7 @@ export function swingUserText(r: SwingRequest): string {
       `- ${POSITIONS[i].id}: head ${signed(m.head * side, plus, minus)}, head height ${signed(m.headUp, 'higher', 'lower')}, hips ${signed(m.hips * side, plus, minus)}${r.angle === 'dtl' && r.measures[0] ? `, back leaning ${m.lean}° (${r.measures[0].lean}° at address)` : ''}`,
     )
   })
-  lines.push('', ...coachDataLines(r))
+  lines.push('', 'Checklist for this camera angle:', ...checkLines(r.angle), '', ...coachDataLines(r))
   if (r.other) lines.push('', `Last review from the other angle (${ANGLES[r.other.angle]}, a different swing${r.other.club ? `, ${clubLabel(r.other.club)}` : ''}): priority was "${r.other.priority}". ${r.other.summary}`)
   return lines.join('\n')
 }

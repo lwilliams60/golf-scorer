@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { POSITIONS } from './swing'
+import { CHECKS } from './swingChecks'
 import { readSwingReply, readSwingRequest, SWING_SCHEMA, swingUserText, type SwingRequest } from './swingPrompt'
 
 const request: SwingRequest = {
@@ -45,6 +47,17 @@ describe('swing request', () => {
   it('warns the coach when there are few frames', () => {
     expect(swingUserText(request)).not.toContain('few')
     expect(swingUserText({ ...request, downswingFrames: 8 })).toContain('few')
+  })
+})
+
+describe('the checklist', () => {
+  it('covers all ten positions from both angles', () => {
+    for (const angle of ['dtl', 'face'] as const) expect(Object.keys(CHECKS[angle])).toEqual(POSITIONS.map((p) => p.id))
+  })
+  it('sends only the checks this camera angle can show', () => {
+    expect(swingUserText(request)).toContain('- P7 Lead wrist and shaft.')
+    expect(swingUserText(request)).not.toContain('- P6 Clubhead.')
+    expect(swingUserText({ ...request, angle: 'dtl' })).toContain('- P6 Clubhead.')
   })
 })
 

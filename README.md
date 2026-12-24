@@ -64,6 +64,7 @@ them, then sends ten stills plus their launch monitor and course numbers to `api
 - Body tracking is MediaPipe Pose Landmarker (Apache 2.0). The model is in `src/assets`, and both it and the tracking code are
   served by the app and loaded only when a swing is added.
 - `@mediapipe/tasks-vision` is pinned to 0.10.35 on purpose: versions 1.0.0 and later report usage to Google.
+- What the coach counts as good or needing work at each position is written down in `src/engine/swingChecks.ts`. Change it there.
 - Needs `ANTHROPIC_API_KEY` in Vercel, like the practice coach. With accounts on, only signed-in players can use it.
 
 ## Course search
