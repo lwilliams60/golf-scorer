@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { sb } from './backend'
-import { saveProfile, type Profile } from './profile'
+import { loadProfile, saveProfile, type Profile } from './profile'
+import { removeMyClips } from './clips'
 
 export type SignInMethod = 'email' | 'google' | 'apple' | 'phone'
 
@@ -58,8 +59,10 @@ export async function signInWith(provider: 'google' | 'apple') {
   if (error) throw error
 }
 
-/** Deletes the account and its coach links. Scorecards shared with other players stay on their rounds. */
+/** Deletes the account, its coach links and the clips this player added. Scorecards shared with other players stay on their rounds. */
 export async function deleteAccount() {
+  const me = loadProfile()
+  if (me) await removeMyClips(me.id)
   const { error } = await sb!.rpc('delete_my_account')
   if (error) throw error
   await sb!.auth.signOut()

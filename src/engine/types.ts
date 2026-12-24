@@ -101,6 +101,31 @@ export interface GameConfig {
   sixPointSplit?: '420' | '321'
 }
 
+export type ClipLabel = 'great' | 'funny' | 'lucky' | 'shank'
+
+/** A photo or short video of a player on a hole. The files themselves live in clip storage, not in the round. */
+export interface Clip {
+  id: string
+  /** Player in the clip. */
+  player: string
+  /** Hole index, from 0. */
+  hole: number
+  kind: 'video' | 'photo'
+  ext: string
+  /** Player who added it. */
+  by: string
+  /** Profile id of whoever added it, so their clips can go when they delete their account. */
+  owner: string
+  at: number
+  secs?: number
+  label?: ClipLabel
+  caption?: string
+}
+
+export type Reaction = 'love' | 'funny'
+/** Player ids who gave each reaction to a clip. */
+export type ClipReactions = Record<Reaction, string[]>
+
 export interface Round {
   id: string
   code: string
@@ -117,6 +142,9 @@ export interface Round {
   wolf: Record<string, (WolfChoice | null)[]>
   createdBy: string
   updatedAt: number
+  /** Newest first. */
+  clips?: Clip[]
+  reactions?: Record<string, ClipReactions>
   /** Head-to-head games still waiting for the organiser to pick the two players. */
   pairsToPick?: { type: 'match' | 'nassau'; pair?: [string, string] }[]
 }

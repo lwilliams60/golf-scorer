@@ -78,7 +78,7 @@ export function ProfileScreen({
         {signInOn && confirmDelete && (
           <div className="card" style={{ marginTop: 24 }}>
             <p style={{ marginTop: 0 }}>
-              This deletes your account, sign-in details and coach links for good. Scores you played with other people stay on their
+              This deletes your account, sign-in details, coach links and any photos and videos you added for good. Scores you played with other people stay on their
               scorecards.
             </p>
             <button
