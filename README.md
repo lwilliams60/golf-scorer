@@ -59,8 +59,10 @@ tagged with the player, hole and score, and show in the Moments tab, on the lead
 ## Swing review
 
 Practice > Swing review reads a down-the-line or face-on video on the phone, finds P1 to P10, lets the player correct
-them, then sends ten stills plus their launch monitor and course numbers to `api/swing.ts` for one priority and a drill.
+them, then sends those ten stills, about 20 smaller timed ones that show the movement, and their launch monitor and course numbers to `api/swing.ts` for one priority and a drill.
 
+- Two swings can be compared, a good strike against a poor one. Both go in one request.
+- Turning speed isn't measured: body tracking wasn't steady enough through impact when tried on real clips.
 - Body tracking is MediaPipe Pose Landmarker (Apache 2.0). The model is in `src/assets`, and both it and the tracking code are
   served by the app and loaded only when a swing is added.
 - `@mediapipe/tasks-vision` is pinned to 0.10.35 on purpose: versions 1.0.0 and later report usage to Google.

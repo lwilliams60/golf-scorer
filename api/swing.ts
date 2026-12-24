@@ -1,9 +1,8 @@
-// Vercel serverless function: the swing coach. Reviews ten stills of a swing alongside the player's numbers.
+// Vercel serverless function: the swing coach. Reviews still pictures of a swing, or of two, alongside the player's numbers.
 // The Anthropic API key stays here on the server (ANTHROPIC_API_KEY in Vercel), never in the app.
 
 import Anthropic from '@anthropic-ai/sdk'
-import { POSITIONS } from '../src/engine/swing.js'
-import { readSwingReply, readSwingRequest, SWING_SCHEMA, SWING_SYSTEM, swingUserText } from '../src/engine/swingPrompt.js'
+import { readSwingReply, readSwingRequest, SWING_SCHEMA, SWING_SYSTEM, swingPictures, swingUserText } from '../src/engine/swingPrompt.js'
 
 const env = (k: string) => (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env[k]
 
@@ -49,9 +48,9 @@ export async function POST(request: Request) {
         {
           role: 'user',
           content: [
-            ...body.stills.flatMap((data, i) => [
-              { type: 'text' as const, text: `${POSITIONS[i].id} ${POSITIONS[i].name}` },
-              { type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data } },
+            ...swingPictures(body).flatMap(({ label, jpg }) => [
+              { type: 'text' as const, text: label },
+              { type: 'image' as const, source: { type: 'base64' as const, media_type: 'image/jpeg' as const, data: jpg } },
             ]),
             { type: 'text', text: swingUserText(body) },
           ],

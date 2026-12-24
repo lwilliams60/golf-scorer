@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CourseFacts } from '../engine/coachPrompt'
 import { clubLabel, clubOrder, type ClubSummary } from '../engine/sim'
-import { ANGLES, clipProblem, downswingFrames, ENOUGH_FRAMES, guessAngle, measure, POSITIONS, type Angle, type Tracked } from '../engine/swing'
-import type { Hand, SwingReply } from '../engine/swingPrompt'
+import { ANGLES, clipProblem, downswingFrames, ENOUGH_FRAMES, guessAngle, measure, motionTimes, POSITIONS, tempo, type Angle, type Tracked } from '../engine/swing'
+import type { Hand, SwingPart, SwingReply } from '../engine/swingPrompt'
 import { newId } from '../store/round'
 import type { Analysed } from '../store/swingVideo'
 import { addSwing, askSwingCoach, loadHand, loadSwings, removeSwing, saveHand, type SavedSwing } from '../store/swings'
@@ -15,11 +15,11 @@ const NO_SWING = "Couldn't find a full swing in that video. Film one swing from 
 /** The swing section on the Practice tab. */
 export function SwingCard({ handicapIndex, clubs, course }: { handicapIndex: number; clubs: ClubSummary[]; course: CourseFacts | null }) {
   const [swings, setSwings] = useState(loadSwings)
-  const [file, setFile] = useState<File | null>(null)
+  const [adding, setAdding] = useState<{ file: File | null; compare: boolean } | null>(null)
   const [open, setOpen] = useState<SavedSwing | null>(null)
   const pick = useRef<HTMLInputElement>(null)
   const close = useCallback(() => {
-    setFile(null)
+    setAdding(null)
     setOpen(null)
     setSwings(loadSwings())
   }, [])
@@ -51,11 +51,14 @@ export function SwingCard({ handicapIndex, clubs, course }: { handicapIndex: num
         onChange={(e) => {
           const f = e.target.files?.[0]
           e.target.value = ''
-          if (f) setFile(f)
+          if (f) setAdding({ file: f, compare: false })
         }}
       />
       <button className="primary block" onClick={() => pick.current?.click()}>
         Add a swing video
+      </button>
+      <button className="secondary block" onClick={() => setAdding({ file: null, compare: true })}>
+        Compare a good and a poor strike
       </button>
       {swings.length > 0 && (
         <ul className="swing-list">
@@ -64,7 +67,8 @@ export function SwingCard({ handicapIndex, clubs, course }: { handicapIndex: num
               <button onClick={() => setOpen(s)}>
                 <strong>{s.reply.priority?.title}</strong>
                 <span className="muted small">
-                  {shortDate(s.date)} · {ANGLES[s.angle]}
+                  {shortDate(s.date)} · {s.compared ? 'Good against poor · ' : ''}
+                  {ANGLES[s.angle]}
                   {s.club ? ` · ${clubLabel(s.club)}` : ''}
                 </span>
               </button>
@@ -82,7 +86,7 @@ export function SwingCard({ handicapIndex, clubs, course }: { handicapIndex: num
           ))}
         </ul>
       )}
-      {file && <SwingFlow file={file} handicapIndex={handicapIndex} clubs={clubs} course={course} onClose={close} />}
+      {adding && <SwingFlow first={adding.file} compare={adding.compare} handicapIndex={handicapIndex} clubs={clubs} course={course} onClose={close} />}
       {open && (
         <Sheet title="Swing review" onClose={close}>
           <Review reply={open.reply} />
@@ -115,11 +119,106 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
 
 const nearest = (track: Tracked[], t: number) => track.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a)).body
 
-function SwingFlow({ file, handicapIndex, clubs, course, onClose }: { file: File; handicapIndex: number; clubs: ClubSummary[]; course: CourseFacts | null; onClose: () => void }) {
+interface Settings {
+  angle: Angle
+  hand: Hand
+  club: string
+}
+
+/** One swing, or a good strike and then a poor one, through to the review. */
+function SwingFlow({
+  first,
+  compare,
+  handicapIndex,
+  clubs,
+  course,
+  onClose,
+}: {
+  first: File | null
+  compare: boolean
+  handicapIndex: number
+  clubs: ClubSummary[]
+  course: CourseFacts | null
+  onClose: () => void
+}) {
+  const [file, setFile] = useState(first)
+  const [good, setGood] = useState<{ part: SwingPart; settings: Settings } | null>(null)
+  const [reply, setReply] = useState<SwingReply | null>(null)
+
+  async function ready(part: SwingPart, settings: Settings) {
+    if (compare && !good) {
+      setGood({ part, settings })
+      setFile(null)
+      return
+    }
+    const { angle, hand, club } = settings
+    const other = loadSwings().find((s) => s.angle !== angle && s.reply.priority)
+    const got = await askSwingCoach({
+      ...(good?.part ?? part),
+      poor: good ? part : null,
+      angle,
+      hand,
+      club: club || null,
+      handicapIndex,
+      clubs,
+      course,
+      other: other ? { angle: other.angle, club: other.club, priority: other.reply.priority!.title.slice(0, 300), summary: other.reply.summary.slice(0, 1500) } : null,
+    })
+    if (got.usable) addSwing({ id: newId(), date: new Date().toISOString().slice(0, 10), angle, club: club || null, compared: compare, reply: got })
+    setReply(got)
+  }
+
+  if (reply)
+    return (
+      <Sheet title="Swing review" onClose={onClose}>
+        <Review reply={reply} />
+        <button className="primary block" onClick={onClose}>
+          Done
+        </button>
+      </Sheet>
+    )
+  if (!file)
+    return (
+      <Sheet title={good ? 'Now a poor strike' : 'First, a good strike'} onClose={onClose}>
+        <p>{good ? 'Add a swing that came out badly.' : 'Add a swing you struck well. You add a poor one next, and the coach looks for what changed.'}</p>
+        <p className="muted small">Use the same club and camera angle for both, and leave the phone in the same spot between swings.</p>
+        <label className="primary block swing-pick">
+          {good ? 'Add the poor strike' : 'Add the good strike'}
+          <input type="file" accept="video/*" data-pick="compare" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+      </Sheet>
+    )
+  return (
+    <Reader
+      key={good ? 'poor' : 'good'}
+      file={file}
+      name={!compare ? '' : good ? 'Poor strike: ' : 'Good strike: '}
+      clubs={clubs}
+      given={good?.settings ?? null}
+      // Two swings share the space one would have.
+      budget={compare ? 2_000_000 : 4_100_000}
+      button={compare && !good ? 'Next: the poor strike' : 'Get my review'}
+      onReady={ready}
+      onAgain={compare ? () => setFile(null) : onClose}
+      onClose={onClose}
+    />
+  )
+}
+
+interface CheckProps {
+  clubs: ClubSummary[]
+  /** Already chosen on the first swing of a comparison. */
+  given: Settings | null
+  budget: number
+  button: string
+  onReady: (part: SwingPart, settings: Settings) => Promise<void>
+}
+
+/** Reads one video on the phone, then shows its positions to check. */
+function Reader({ file, name, onAgain, onClose, ...check }: CheckProps & { file: File; name: string; onAgain: () => void; onClose: () => void }) {
   const [progress, setProgress] = useState(0)
   const [found, setFound] = useState<(Analysed & { times: number[] }) | null>(null)
   const [problem, setProblem] = useState('')
-  const [reply, setReply] = useState<SwingReply | null>(null)
 
   useEffect(() => {
     let stop = false
@@ -146,23 +245,16 @@ function SwingFlow({ file, handicapIndex, clubs, course, onClose }: { file: File
   }, [file])
 
   return (
-    <Sheet title={reply ? 'Swing review' : found ? 'Check the positions' : 'Reading your swing'} onClose={onClose}>
-      {reply ? (
-        <>
-          <Review reply={reply} />
-          <button className="primary block" onClick={onClose}>
-            Done
-          </button>
-        </>
-      ) : problem ? (
+    <Sheet title={name + (found ? 'Check the positions' : 'Reading your swing')} onClose={onClose}>
+      {problem ? (
         <>
           <p>{problem}</p>
-          <button className="primary block" onClick={onClose}>
+          <button className="primary block" onClick={onAgain}>
             Choose another video
           </button>
         </>
       ) : found ? (
-        <Check found={found} handicapIndex={handicapIndex} clubs={clubs} course={course} onReply={setReply} />
+        <Check found={found} {...check} />
       ) : (
         <>
           <progress value={progress} max={1} aria-label="Reading your swing" />
@@ -173,30 +265,19 @@ function SwingFlow({ file, handicapIndex, clubs, course, onClose }: { file: File
   )
 }
 
-function Check({
-  found,
-  handicapIndex,
-  clubs,
-  course,
-  onReply,
-}: {
-  found: Analysed & { times: number[] }
-  handicapIndex: number
-  clubs: ClubSummary[]
-  course: CourseFacts | null
-  onReply: (r: SwingReply) => void
-}) {
+function Check({ found, clubs, given, budget, button, onReady }: CheckProps & { found: Analysed & { times: number[] } }) {
   const { video, track } = found
   const aspect = video.width / video.height
   const [times, setTimes] = useState(found.times)
   const [pics, setPics] = useState<string[]>([])
   const [on, setOn] = useState<number | null>(null)
-  const [angle, setAngle] = useState<Angle>(() => guessAngle(nearest(track, found.times[0]), aspect))
-  const [hand, setHand] = useState<Hand>(loadHand)
-  const [club, setClub] = useState('')
+  const [angle, setAngle] = useState<Angle>(() => given?.angle ?? guessAngle(nearest(track, found.times[0]), aspect))
+  const [hand, setHand] = useState<Hand>(() => given?.hand ?? loadHand())
+  const [club, setClub] = useState(given?.club ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const frames = downswingFrames(times, video.fps)
+  const seen = useMemo(() => guessAngle(nearest(track, found.times[0]), aspect), [track, found.times, aspect])
   const options = useMemo(() => [...new Set([...clubs.map((c) => c.club), ...CLUBS])].sort((a, b) => clubOrder(a) - clubOrder(b)), [clubs])
 
   useEffect(() => {
@@ -219,30 +300,41 @@ function Check({
     setBusy(true)
     setErr('')
     try {
-      let stills = pics
+      const { still } = await import('../store/swingVideo')
+      const moments = motionTimes(times, video.fps)
+      const motion: SwingPart['motion'] = []
+      let i = 0
+      try {
+        for await (const { t, image } of video.frames(moments.map((m) => m.t))) {
+          while (i < moments.length && moments[i].t !== t) i++
+          motion.push({ at: moments[i].at, jpg: still(image, video.width, video.height, 960).toDataURL('image/jpeg', 0.7) })
+        }
+      } catch {
+        throw new Error("Some pictures couldn't be read. Close this and try the video again.")
+      }
       // Keep under the 4.5 MB the server accepts.
+      let stills = pics
+      const size = () => [...stills, ...motion.map((m) => m.jpg)].reduce((n, x) => n + x.length, 0)
       for (const [edge, q] of [
         [1280, 0.65],
         [960, 0.65],
+        [800, 0.5],
       ]) {
-        if (stills.reduce((n, s) => n + s.length, 0) < 4_100_000) break
+        if (size() < budget) break
         stills = await Promise.all(pics.map((p) => reshrink(p, edge, q)))
+        if (edge < 960) for (const m of motion) m.jpg = await reshrink(m.jpg, edge, q)
       }
-      const other = loadSwings().find((s) => s.angle !== angle && s.reply.priority)
-      const reply = await askSwingCoach({
-        angle,
-        hand,
-        club: club || null,
-        handicapIndex,
-        stills: stills.map((s) => s.split(',')[1]),
-        measures: measure(times.map((t) => nearest(track, t)), aspect),
-        downswingFrames: frames,
-        clubs,
-        course,
-        other: other ? { angle: other.angle, club: other.club, priority: other.reply.priority!.title.slice(0, 300), summary: other.reply.summary.slice(0, 1500) } : null,
-      })
-      if (reply.usable) addSwing({ id: newId(), date: new Date().toISOString().slice(0, 10), angle, club: club || null, reply })
-      onReply(reply)
+      const bare = (x: string) => x.split(',')[1]
+      await onReady(
+        {
+          stills: stills.map(bare),
+          measures: measure(times.map((t) => nearest(track, t)), aspect),
+          downswingFrames: frames,
+          motion: motion.map((m) => ({ at: m.at, jpg: bare(m.jpg) })),
+          tempo: tempo(times),
+        },
+        { angle, hand, club },
+      )
     } catch (e) {
       setErr((e as Error).message)
       setBusy(false)
@@ -286,49 +378,54 @@ function Check({
           </button>
         ))}
       </div>
-      <div className="field">
-        Camera angle
-        <div className="seg">
-          {(Object.keys(ANGLES) as Angle[]).map((a) => (
-            <button key={a} className={angle === a ? 'on' : ''} aria-pressed={angle === a} onClick={() => setAngle(a)}>
-              {ANGLES[a]}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="row2">
-        <label className="field">
-          Club
-          <select value={club} onChange={(e) => setClub(e.target.value)}>
-            <option value="">Not sure</option>
-            {options.map((c) => (
-              <option key={c} value={c}>
-                {clubLabel(c)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          You play
-          <select
-            value={hand}
-            onChange={(e) => {
-              const h = e.target.value as Hand
-              setHand(h)
-              saveHand(h)
-            }}
-          >
-            <option value="right">Right-handed</option>
-            <option value="left">Left-handed</option>
-          </select>
-        </label>
-      </div>
+      {!given && (
+        <>
+          <div className="field">
+            Camera angle
+            <div className="seg">
+              {(Object.keys(ANGLES) as Angle[]).map((a) => (
+                <button key={a} className={angle === a ? 'on' : ''} aria-pressed={angle === a} onClick={() => setAngle(a)}>
+                  {ANGLES[a]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="row2">
+            <label className="field">
+              Club
+              <select value={club} onChange={(e) => setClub(e.target.value)}>
+                <option value="">Not sure</option>
+                {options.map((c) => (
+                  <option key={c} value={c}>
+                    {clubLabel(c)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              You play
+              <select
+                value={hand}
+                onChange={(e) => {
+                  const h = e.target.value as Hand
+                  setHand(h)
+                  saveHand(h)
+                }}
+              >
+                <option value="right">Right-handed</option>
+                <option value="left">Left-handed</option>
+              </select>
+            </label>
+          </div>
+        </>
+      )}
+      {given && seen !== given.angle && <p className="warn small">This one looks {ANGLES[seen].toLowerCase()}, but the good strike was {ANGLES[given.angle].toLowerCase()}. Both need the same angle.</p>}
       {err && <p className="warn small">{err}</p>}
       <button className="primary block" disabled={!ready || busy} onClick={send}>
-        {busy ? 'The coach is looking… (up to a minute)' : 'Get my review'}
+        {busy ? 'Working… (up to two minutes)' : button}
       </button>
       <p className="muted small share-who">
-        Sends these ten pictures and your golf numbers to Claude, the AI behind the coach. The video, its sound and where you filmed it are never sent.{' '}
+        The coach gets these ten pictures, up to 20 more from between them and your golf numbers. They go to Claude, the AI behind the coach. The video, its sound and where you filmed it are never sent.{' '}
         <span className="swing-fps">
           Read at {Math.round(video.fps)} frames a second, {frames} between the top and impact.
         </span>
@@ -441,6 +538,41 @@ function Review({ reply: r }: { reply: SwingReply }) {
             <strong>In your numbers:</strong> {r.priority.numbers}
           </p>
           <span className="cres">{SURE[r.priority.sure]}</span>
+        </section>
+      )}
+      {r.differences.length > 0 && (
+        <section className="card">
+          <h3>What changed</h3>
+          {r.differences.map((d, i) => (
+            <div key={i} className="swing-diff small">
+              <strong>{d.p}</strong>
+              <p>
+                <strong>Good:</strong> {d.good}
+              </p>
+              <p>
+                <strong>Poor:</strong> {d.poor}
+              </p>
+            </div>
+          ))}
+        </section>
+      )}
+      {r.motion && (
+        <section className="card">
+          <h3>How you moved</h3>
+          {(
+            [
+              ['Starting down', r.motion.start],
+              ['Through impact', r.motion.impact],
+              ['Tempo', r.motion.tempo],
+            ] as const
+          ).map(
+            ([name, words]) =>
+              words && (
+                <p key={name} className="small">
+                  <strong>{name}:</strong> {words}
+                </p>
+              ),
+          )}
         </section>
       )}
       {r.drill && (
