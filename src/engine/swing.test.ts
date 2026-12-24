@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clipProblem, downswingFrames, findPositions, guessAngle, measure, POSITIONS, type Body, type Pt, type Tracked } from './swing'
+import { clipProblem, downswingFrames, findPositions, guessAngle, measure, motionTimes, POSITIONS, tempo, type Body, type Pt, type Tracked } from './swing'
 
 const pt = (x: number, y: number): Pt => ({ x, y, seen: 0.9 })
 const SHOULDER = 0.35
@@ -92,5 +92,27 @@ describe('reading the picture', () => {
     expect(first).toEqual({ head: 0, hips: 0, headUp: 0, lean: 0 })
     expect(second!.headUp).toBe(-10)
     expect(third).toBeNull()
+  })
+})
+
+describe('following the movement', () => {
+  const times = [0, 0.3, 0.5, 0.75, 0.85, 0.95, 1, 1.05, 1.15, 1.5]
+  it('spaces pictures evenly from the top to the follow-through', () => {
+    const m = motionTimes(times, 240)
+    expect(m).toHaveLength(20)
+    expect(m.filter((x) => x.at < 0)).toHaveLength(4)
+    expect(m[4].at).toBe(0)
+    expect(m[19].at).toBe(160)
+  })
+  it('never repeats a frame when there are only a few', () => {
+    const t = motionTimes(times, 30).map((x) => x.t)
+    expect(new Set(t).size).toBe(t.length)
+    expect(t.length).toBeLessThan(20)
+  })
+  it('works out tempo, and gives up when the positions make no sense', () => {
+    expect(tempo(times)).toBe(3)
+    const bad = times.map(() => 1)
+    expect(tempo(bad)).toBeNull()
+    expect(motionTimes(bad, 240)).toEqual([])
   })
 })

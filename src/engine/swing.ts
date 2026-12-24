@@ -172,6 +172,30 @@ export function guessAngle(address: Body, aspect: number): Angle {
 export const downswingFrames = (times: number[], fps: number) => Math.round((times[6] - times[3]) * fps)
 export const ENOUGH_FRAMES = 20
 
+export interface MotionTime {
+  t: number
+  /** How far from the top to impact, as a percentage. Below 0 is the backswing and over 100 is after impact. */
+  at: number
+}
+/**
+ * Moments that let the coach follow the movement: a few in the backswing, then evenly spaced from the top to P9.
+ * Timed against the downswing rather than in seconds, because slow motion may play at any speed.
+ */
+export function motionTimes(times: number[], fps: number, going = 4, coming = 16): MotionTime[] {
+  const [p1, top, impact, p9] = [times[0], times[3], times[6], times[8]]
+  if (!(impact > top)) return []
+  const want = [
+    ...Array.from({ length: going }, (_, i) => p1 + ((top - p1) * (i + 1)) / (going + 1)),
+    ...Array.from({ length: coming }, (_, i) => top + ((p9 - top) * i) / (coming - 1)),
+  ]
+  // A video with few frames can't fill every slot, and the same frame twice would look like a stall.
+  const frames = [...new Set(want.map((t) => Math.round(t * fps)))].sort((a, b) => a - b)
+  return frames.map((f) => ({ t: f / fps, at: Math.round(((f / fps - top) / (impact - top)) * 100) }))
+}
+
+/** Backswing time over downswing time. Good players are often near 3. */
+export const tempo = (times: number[]): number | null => (times[6] > times[3] ? Math.round(((times[3] - times[0]) / (times[6] - times[3])) * 10) / 10 : null)
+
 /** A reason the clip can't be used, or null. */
 export function clipProblem(address: Body): string | null {
   if (address.nose.y < 0.03) return 'Your head is out of the picture. Move the phone further back and film again.'

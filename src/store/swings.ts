@@ -9,6 +9,8 @@ export interface SavedSwing {
   date: string
   angle: Angle
   club: string | null
+  /** A good strike against a poor one. */
+  compared?: boolean
   reply: SwingReply
 }
 
@@ -17,7 +19,9 @@ const HAND = 'golf:hand'
 
 export function loadSwings(): SavedSwing[] {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]') as SavedSwing[]
+    const list = JSON.parse(localStorage.getItem(KEY) ?? '[]') as SavedSwing[]
+    // Reviews saved before the coach followed movement don't have these.
+    return list.map((s) => ({ ...s, reply: { ...s.reply, motion: s.reply.motion ?? null, differences: s.reply.differences ?? [] } }))
   } catch {
     return []
   }

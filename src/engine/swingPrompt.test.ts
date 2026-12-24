@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { POSITIONS } from './swing'
 import { CHECKS } from './swingChecks'
-import { readSwingReply, readSwingRequest, SWING_SCHEMA, swingUserText, type SwingRequest } from './swingPrompt'
+import { readSwingReply, readSwingRequest, SWING_SCHEMA, swingPictures, swingUserText, type SwingRequest } from './swingPrompt'
 
 const request: SwingRequest = {
   angle: 'face',
@@ -11,6 +11,12 @@ const request: SwingRequest = {
   stills: Array(10).fill('a'.repeat(200)),
   measures: Array.from({ length: 10 }, () => ({ head: 10, hips: -8, headUp: 0, lean: 5 })),
   downswingFrames: 60,
+  motion: [
+    { at: -50, jpg: 'b'.repeat(200) },
+    { at: 90, jpg: 'c'.repeat(200) },
+  ],
+  tempo: 3.1,
+  poor: null,
   clubs: [],
   course: null,
   other: null,
@@ -27,6 +33,8 @@ const good = {
     { p: 'P1', verdict: 'good', note: 'Balanced' },
     { p: 'P99', verdict: 'good', note: 'Made up' },
   ],
+  motion: { start: 'Hips first', impact: 'Chest keeps turning', tempo: 'Steady' },
+  differences: [{ p: 'P7', good: 'Hands ahead', poor: 'Hands level' }, { p: 'P8', good: 'Long arms' }],
   cantTell: 'Path.',
 }
 
@@ -47,6 +55,35 @@ describe('swing request', () => {
   it('warns the coach when there are few frames', () => {
     expect(swingUserText(request)).not.toContain('few')
     expect(swingUserText({ ...request, downswingFrames: 8 })).toContain('few')
+  })
+})
+
+describe('movement and comparing', () => {
+  const { stills, measures, motion } = request
+  const poor = { stills, measures, motion, downswingFrames: 58, tempo: 2.5 }
+  it('labels the timed pictures after the ten positions', () => {
+    const pics = swingPictures(request)
+    expect(pics).toHaveLength(12)
+    expect(pics[10].label).toBe('Movement: backswing')
+    expect(pics[11].label).toBe('Movement: 90% of the way from the top to impact')
+  })
+  it('keeps the good and poor strikes apart', () => {
+    const r = readSwingRequest({ ...request, poor })!
+    expect(swingPictures(r)).toHaveLength(24)
+    expect(swingPictures(r)[12].label).toBe('Poor strike, P1 Address')
+    expect(swingUserText(r)).toMatch(/Good strike[^]*3\.1 to 1[^]*Poor strike[^]*2\.5 to 1/)
+  })
+  it('turns away a broken second swing or too many pictures', () => {
+    expect(readSwingRequest({ ...request, poor: { ...poor, stills: [] } })).toBeNull()
+    expect(readSwingRequest({ ...request, motion: Array(25).fill(motion[0]) })).toBeNull()
+  })
+  it('still takes a request from a phone running the last version', () => {
+    const old = { ...request, motion: undefined, tempo: undefined, poor: undefined }
+    expect(readSwingRequest(old)).toMatchObject({ motion: [], tempo: null, poor: null })
+  })
+  it('drops half-finished differences from the reply', () => {
+    expect(readSwingReply(good)!.differences).toEqual([{ p: 'P7', good: 'Hands ahead', poor: 'Hands level' }])
+    expect(readSwingReply({ ...good, motion: null })!.motion).toBeNull()
   })
 })
 

@@ -675,3 +675,8 @@ input::placeholder { color: #8E9A8C; }
 .swing .card .swing-notes { list-style: none; padding: 0; margin-top: 10px; }
 .swing-notes li { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: start; }
 .swing-fps { display: block; margin-top: 6px; }
+.swing-card .secondary { margin-top: 10px; }
+.swing-pick { display: grid; place-items: center; position: relative; cursor: pointer; }
+.swing-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.swing-diff { display: grid; gap: 4px; width: 100%; padding-top: 8px; border-top: 1px solid var(--line); }
+.swing-diff p { margin: 0; }
