@@ -60,7 +60,15 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--bg); }
 body { overscroll-behavior-y: none; }
 button, input, select { font: inherit; color: inherit; }
 input, select {
-  background: var(--card); border: 1px solid #B4C4B5; border-radius: 16px; padding: 10px 14px; min-height: 48px; width: 100%;
+  background: var(--card); border: 1px solid #B4C4B5; border-radius: 16px; padding: 10px 14px; min-height: 48px; width: 100%; min-width: 0;
+}
+/* iPhones give date boxes and drop-downs their own size unless told not to: dates spill out and drop-downs come up short. */
+input[type='date'], select { appearance: none; -webkit-appearance: none; }
+input[type='date']::-webkit-date-and-time-value { text-align: left; }
+select {
+  padding-right: 34px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2317352A' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
 }
 h1, h2, h3, .holeno, .big { font-family: var(--display); font-weight: 400; letter-spacing: -0.02em; }
 h1 { font-size: 2.1rem; line-height: 1.05; letter-spacing: -0.03em; margin: 0; }
@@ -93,9 +101,9 @@ main .link { color: var(--accent); }
 .secondary { background: var(--soft); color: var(--ink); font-size: 16px; }
 .block { display: block; width: 100%; margin-top: 18px; }
 .bigbtns { display: grid; gap: 10px; margin-top: 8px; }
-.field { display: grid; gap: 6px; margin: 12px 0; font-size: 0.9rem; color: var(--muted); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 12px 0; font-size: 0.9rem; color: var(--muted); }
 .field input, .field select, .field .seg { color: var(--ink); }
-.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .check { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .check input { width: 22px; height: 22px; min-height: 0; }
 .seg { display: flex; gap: 6px; }
@@ -122,7 +130,7 @@ main .link { color: var(--accent); }
 .nav { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 18px; background: var(--card-2); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .nav:disabled { opacity: 0.3; }
 .scorerbar { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--muted); margin-bottom: 10px; }
-.scorerbar select { min-height: 36px; padding: 6px 8px; }
+.scorerbar select { flex: 1; min-height: 44px; padding: 6px 34px 6px 12px; }
 .prow-score { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .dots { color: var(--up-bar); font-size: 0.6rem; vertical-align: middle; letter-spacing: 1px; }
 .dots.plus { color: var(--bad); font-size: 0.75rem; }
@@ -230,8 +238,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .pcard-row.withgroup { grid-template-columns: 80px minmax(0, 1fr) 72px; }
 .pcard-row label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .pcard-row label span { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
-.pcard input, .pcard select { background: var(--bg); }
-.pcard select { padding-left: 10px; padding-right: 4px; font-size: 15px; }
+.pcard input, .pcard select { background-color: var(--bg); }
+.pcard select { padding-left: 12px; padding-right: 30px; background-position: right 9px center; font-size: 15px; }
 
 .invite-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; background: var(--card-2); border: 1px solid var(--accent); border-radius: 999px; padding: 5px 12px; color: var(--accent); font-weight: 600; font-size: 0.85rem; white-space: nowrap; cursor: pointer; }
 .invite-btn .invite-code { letter-spacing: 0.08em; }
@@ -343,11 +351,11 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .grp-list li:first-child { border-top: 0; }
 .grp-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
 .grp-name .you { background: var(--gold); color: var(--gold-ink); border-radius: 999px; padding: 1px 7px; font-size: 0.72rem; font-weight: 700; }
-.grp-list select { flex: none; max-width: 46%; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink); font: inherit; font-size: 0.85rem; }
+.grp-list select { flex: none; max-width: 46%; padding: 6px 34px 6px 12px; background-color: var(--card-2); color: var(--ink); font: inherit; font-size: 0.85rem; }
 .join-sub { font-size: 0.95rem; margin: 22px 0 6px; }
 .join-hint { margin: 8px 0 4px; }
 .pair-pick { display: flex; gap: 8px; align-items: center; }
-.pair-pick select { flex: 1; min-width: 0; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink); font: inherit; }
+.pair-pick select { flex: 1; padding: 8px 34px 8px 12px; background-color: var(--card-2); color: var(--ink); font: inherit; }
 /* Practice data */
 .practice .card { margin-bottom: 14px; }
 .sessions { margin-top: 12px; }
@@ -442,11 +450,6 @@ input::placeholder { color: #6B7D72; }
 .how li::before { content: counter(how); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 700; display: flex; align-items: center; justify-content: center; }
 
 /* ---------- Photo screens ---------- */
-/* Phones that already have the app installed show a white clock over the page, so shade behind it. */
-.clockshade { display: none; }
-@media (display-mode: standalone) {
-  .clockshade { display: block; position: fixed; left: 0; right: 0; top: 0; z-index: 40; height: env(safe-area-inset-top); background: linear-gradient(rgba(23, 53, 42, 0.72) 70%, rgba(23, 53, 42, 0.5)); pointer-events: none; }
-}
 .welcome { position: relative; min-height: 100vh; min-height: 100dvh; max-width: 560px; margin: 0 auto; padding: calc(var(--top-pad) + 36px) 20px calc(env(safe-area-inset-bottom) + 24px); display: flex; flex-direction: column; justify-content: space-between; gap: 24px; background: #DCE5DC 50% 100% / cover no-repeat; }
 .welcome-words { display: grid; gap: 18px; }
 .welcome-words strong { font-size: 17px; font-weight: 600; }
@@ -523,7 +526,7 @@ button.pod { cursor: pointer; }
 /* ---------- Stats ---------- */
 .shead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: calc(var(--top-pad) + 36px) 20px 10px; }
 .shead p { margin: 5px 0 0; font-size: 14.5px; color: var(--muted); }
-.shead select { flex: none; width: auto; min-height: 44px; padding: 0 12px; border: 0; border-radius: 18px; font-size: 15px; font-weight: 500; }
+.shead select { flex: none; width: auto; min-height: 44px; padding: 0 34px 0 14px; border: 0; border-radius: 18px; font-size: 15px; font-weight: 500; }
 .avgcard { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .avgcard > div:first-child { flex: none; max-width: 122px; display: grid; gap: 7px; }
 .avgcard .l { font-size: 14px; color: var(--muted); }
@@ -565,7 +568,7 @@ button.pod { cursor: pointer; }
 .morelist .body li { margin: 4px 0; }
 .clubhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; }
 .clubhead h3 { margin: 0; font-size: 1.5rem; }
-.clubhead select { width: auto; min-height: 44px; border: 0; background: var(--card-2); font-size: 14.5px; font-weight: 500; }
+.clubhead select { width: auto; min-height: 44px; border: 0; background-color: var(--card-2); font-size: 14.5px; font-weight: 500; }
 .clubnums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 12px; font-size: 13px; line-height: 1.25; color: var(--muted); }
 .clubnums b { display: block; margin-bottom: 4px; font: 400 28px/1 var(--display); letter-spacing: -0.02em; color: var(--ink); }
 
