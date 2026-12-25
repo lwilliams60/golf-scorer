@@ -270,7 +270,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .benchnote { margin: 0; font-size: 12.5px; }
 
 /* Stats page: tabs, tracker-style graphics and tips. */
-.stabs-wrap { position: sticky; top: 0; z-index: 5; padding-top: env(safe-area-inset-top); }
+/* Sticks just below the clock. The clock's height goes in `top`, not padding, which would leave a gap before scrolling. */
+.stabs-wrap { position: sticky; top: env(safe-area-inset-top); z-index: 5; }
 .stabs { display: flex; gap: 6px; overflow-x: auto; padding: 6px 16px 10px; scrollbar-width: none; }
 .stabs::-webkit-scrollbar { display: none; }
 .stabs button { flex: none; min-height: 44px; border: 0; background: var(--card); border-radius: 18px; padding: 0 14px; font-size: 15px; font-weight: 500; color: var(--ink); cursor: pointer; }
@@ -484,7 +485,7 @@ input::placeholder { color: #6B7D72; }
 .rhead p { margin: 1px 0 0; font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rhead .sync { justify-self: end; }
 .rlinks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; padding: 0 16px 10px; }
-.rtabs { position: sticky; top: 0; z-index: 5; padding: calc(env(safe-area-inset-top) + 4px) 16px 6px; }
+.rtabs { position: sticky; top: env(safe-area-inset-top); z-index: 5; padding: 4px 16px 6px; }
 .rtabs .tabs { box-shadow: 0 4px 16px rgba(23, 53, 42, 0.07); }
 /* Small enough that a group of four can be scored without scrolling. */
 .dialrow { display: flex; align-items: center; justify-content: center; gap: 20px; }
