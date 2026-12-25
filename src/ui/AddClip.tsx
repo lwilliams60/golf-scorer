@@ -374,7 +374,7 @@ function Share({
         <button className="primary block" disabled={busy != null} onClick={share}>
           {busy == null ? 'Share with everyone playing' : kind === 'photo' ? 'Getting it ready…' : `Getting it ready… ${Math.round(busy * 100)}%`}
         </button>
-        <p className="muted small share-who">Only the {round.players.length} players in this round can see it</p>
+        <p className="muted small share-who">{round.players.length === 1 ? 'Only players in this round can see it' : `Only the ${round.players.length} players in this round can see it`}</p>
       </div>
     </div>
   )
