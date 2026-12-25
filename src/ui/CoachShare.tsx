@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { go } from '../nav'
+import { indexText } from '../engine/handicap'
 import type { Profile } from '../store/profile'
 import type { MyRound } from '../store/history'
 import { buildReport, coachUrl, createShare, loadShare, myShares, revokeShare, SHARE_ROUNDS, type CoachReport } from '../store/share'
@@ -93,7 +94,7 @@ export function CoachScreen({ token }: { token: string }) {
         <div className="hello">
           <strong>{rep.player}</strong>
           <span>
-            Handicap Index {rep.handicapIndex} · last {rep.rounds.length} rounds · shared {shortDate(rep.createdAt.slice(0, 10))}
+            Handicap Index {indexText(rep.handicapIndex)} · last {rep.rounds.length} rounds · shared {shortDate(rep.createdAt.slice(0, 10))}
           </span>
         </div>
       </header>

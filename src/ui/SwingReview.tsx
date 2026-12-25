@@ -4,6 +4,7 @@ import { clubLabel, clubOrder, type ClubSummary } from '../engine/sim'
 import { ANGLES, clipProblem, downswingFrames, ENOUGH_FRAMES, guessAngle, measure, motionTimes, POSITIONS, tempo, type Angle, type Tracked } from '../engine/swing'
 import type { Hand, SwingPart, SwingReply } from '../engine/swingPrompt'
 import { newId } from '../store/round'
+import { today } from '../today'
 import type { Analysed } from '../store/swingVideo'
 import { addSwing, askSwingCoach, loadHand, loadSwings, removeSwing, saveHand, type SavedSwing } from '../store/swings'
 import { CloseIcon } from './ClipBits'
@@ -164,7 +165,7 @@ function SwingFlow({
       course,
       other: other ? { angle: other.angle, club: other.club, priority: other.reply.priority!.title.slice(0, 300), summary: other.reply.summary.slice(0, 1500) } : null,
     })
-    if (got.usable) addSwing({ id: newId(), date: new Date().toISOString().slice(0, 10), angle, club: club || null, compared: compare, reply: got })
+    if (got.usable) addSwing({ id: newId(), date: today(), angle, club: club || null, compared: compare, reply: got })
     setReply(got)
   }
 

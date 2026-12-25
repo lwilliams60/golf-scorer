@@ -67,7 +67,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
       'Each of you plays your own ball. On every hole, the better net result of the pair is the team score.',
       'Play it as Stableford (best points on each hole, highest team total wins) or as match play between the two pairs.',
     ],
-    handicaps: "85% of each player's playing handicap, the standard allowance for four-ball.",
+    handicaps: "The standard four-ball allowance: 85% of each player's course handicap for Stableford, 90% for match play. In match play the lowest handicap of the four plays off scratch and the others get the difference.",
     pickUp: 'You can pick up whenever your partner is doing better on the hole. Only one of you needs a score.',
     money: 'Stableford: per point of difference between teams. Match play: the winning pair collects the stake from the losing pair.',
   },

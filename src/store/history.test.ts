@@ -13,6 +13,7 @@ vi.stubGlobal('localStorage', {
 
 const never = () => new Promise<never>(() => {})
 vi.mock('./backend', () => ({
+  Refused: class extends Error {},
   localBackend: { kind: 'local', load: async () => null, upsert: async () => {}, subscribe: () => () => {}, roundsFor: async () => [] },
   backend: { kind: 'supabase', load: () => never(), upsert: async () => {}, subscribe: () => () => {}, roundsFor: () => never() },
 }))

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { type Profile } from '../store/profile'
 import { backend } from '../store/backend'
-import { deleteMyRound, loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
+import { deleteMyRound, hasStats, loadAllRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { focusAreas, summarise } from '../engine/stats'
 import { statsView } from '../engine/statsView'
 import { benchmarkFor, hcpLabel } from '../data/benchmarks'
 import { FocusList, KeyStats } from './Insights'
 import { RoundList, StartButtons } from './RoundList'
+import { indexText } from '../engine/handicap'
 import { TabBar } from './TabBar'
 import { photo } from './Photo'
 import { TrendLine } from './StatsCharts'
@@ -18,15 +19,16 @@ function greeting() {
 }
 
 export function HomeScreen({ profile }: { profile: Profile }) {
-  const [mine, setMine] = useState<MyRound[] | null>(null)
+  const [all, setAll] = useState<MyRound[] | null>(null)
+  const mine = useMemo(() => all && all.filter(hasStats), [all])
   const remove = async (code: string) => {
-    setMine((list) => (list ?? []).filter((m) => m.round.code !== code))
+    setAll((list) => (list ?? []).filter((m) => m.round.code !== code))
     await deleteMyRound(code, profile.id)
   }
   useEffect(() => {
-    loadMyRounds(profile)
-      .then(setMine)
-      .catch(() => setMine([]))
+    loadAllRounds(profile)
+      .then(setAll)
+      .catch(() => setAll([]))
   }, [profile])
 
   const last = useMemo(() => (mine ?? []).slice(0, SNAPSHOT), [mine])
@@ -59,7 +61,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
         <div className="hcp">
           <div>
             <span className="l">Handicap Index</span>
-            <span className="big">{profile.handicapIndex < 0 ? `+${-profile.handicapIndex}` : profile.handicapIndex}</span>
+            <span className="big">{indexText(profile.handicapIndex)}</span>
           </div>
           <TrendLine trend={trend} typical={benchmarkFor(profile.handicapIndex).toPar} />
         </div>
@@ -87,20 +89,22 @@ export function HomeScreen({ profile }: { profile: Profile }) {
               </button>
             </section>
             <FocusList focus={focus} index={profile.handicapIndex} />
-            <section className="stack" style={{ gap: 10 }}>
-              <div className="sechead">
-                <h2>Recent rounds</h2>
-              </div>
-              <RoundList rounds={mine!.slice(0, 3)} onDelete={remove} />
-              {mine!.length > 3 && (
-                <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => go('rounds')}>
-                  See all {mine!.length} rounds ›
-                </button>
-              )}
-            </section>
           </>
         )}
-        {mine === null && <p className="muted">Loading your rounds…</p>}
+        {all && all.length > 0 && (
+          <section className="stack" style={{ gap: 10 }}>
+            <div className="sechead">
+              <h2>Recent rounds</h2>
+            </div>
+            <RoundList rounds={all.slice(0, 3)} onDelete={remove} />
+            {all.length > 3 && (
+              <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => go('rounds')}>
+                See all {all.length} rounds ›
+              </button>
+            )}
+          </section>
+        )}
+        {all === null && <p className="muted">Loading your rounds…</p>}
         {backend.kind === 'local' && <p className="muted small">Test mode: rounds are saved on this phone only until live sync is switched on.</p>}
       </main>
       <TabBar on="home" />

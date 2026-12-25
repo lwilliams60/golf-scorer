@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { addToLibrary, allCourses, loadLibrary } from '../data/courses'
 import { CoursePicker, CourseReview } from './CoursePicker'
-import { DEFAULT_ALLOWANCE, GAME_LABELS } from '../engine/games'
+import { betterBallAllowance, DEFAULT_ALLOWANCE, GAME_LABELS } from '../engine/games'
+import { indexText, parseIndex } from '../engine/handicap'
+import { today } from '../today'
 import { TeeSelect } from './TeeSelect'
 import type { Course, GameType, Gender } from '../engine/types'
 import { setMyPlayerIn, type Profile } from '../store/profile'
@@ -67,6 +69,9 @@ const HELP: Partial<Record<GameType, string>> = {
   scramble: 'Each group is a team and enters one score per hole.',
 }
 
+/** An amount of money, or blank for none. */
+const isAmount = (s: string) => /^(\d+(\.\d{1,2})?)?$/.test(s.trim())
+
 function chunkGroups(n: number): number[] {
   // Balanced groups of up to 4, e.g. 6 → 3+3, 7 → 4+3, 9 → 3+3+3.
   const groups = Math.ceil(n / 4)
@@ -91,12 +96,11 @@ export function CreateRound({ profile }: { profile: Profile }) {
     setCourseId(c.id)
     setPlayers((ps) => ps.map((p) => ({ ...p, tee: c.tees[0].name })))
   }
-  const today = new Date().toISOString().slice(0, 10)
   const [name, setName] = useState('')
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(() => today())
   const defaultTee = course?.tees[0]?.name ?? ''
   const [players, setPlayers] = useState<PRow[]>([
-    { id: newId(), name: profile.name, index: String(profile.handicapIndex), gender: profile.gender, tee: defaultTee, group: 1, profileId: profile.id },
+    { id: newId(), name: profile.name, index: indexText(profile.handicapIndex), gender: profile.gender, tee: defaultTee, group: 1, profileId: profile.id },
   ])
   const [autoGroups, setAutoGroups] = useState(true)
   const [rulesOpen, setRulesOpen] = useState<GameType | null>(null)
@@ -119,7 +123,12 @@ export function CreateRound({ profile }: { profile: Profile }) {
   const upd = (id: string, patch: Partial<PRow>) => setPlayers((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)))
   const updGame = (t: string, patch: Partial<GameOpt>) => setGames((gs) => ({ ...gs, [t]: { ...gs[t], ...patch } }))
 
-  const valid = course && rows.length >= 1 && rows.length <= 32 && rows.every((r) => r.name.trim() && !Number.isNaN(Number(r.index)) && r.index !== '')
+  const badIndex = rows.find((r) => r.index.trim() && parseIndex(r.index) == null)
+  const badGame = FIELD_GAMES.find((t) => {
+    const o = games[t]
+    return o.on && !(isAmount(o.stake) && isAmount(o.extra ?? '') && /^\d{1,3}$/.test(o.allowance.trim()) && Number(o.allowance) <= 100)
+  })
+  const valid = course && rows.length >= 1 && rows.length <= 32 && rows.every((r) => r.name.trim() && parseIndex(r.index) != null) && !badGame
 
   async function create() {
     if (!course || !valid) return
@@ -130,7 +139,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
     for (const t of FIELD_GAMES) {
       const o = games[t]
       if (!o.on) continue
-      const tp: GameTemplate = { type: t, allowance: Number(o.allowance) / 100, stake: Number(o.stake) || 0 }
+      const tp: GameTemplate = { type: t, allowance: Number(o.allowance) / 100, exact: true, stake: Number(o.stake) || 0 }
       if (t === 'stroke' && o.mode === 'gross') tp.gross = true
       if (t === 'snake') tp.snakeGrowth = Number(o.extra) || 0
       if (t === 'betterBall') tp.betterBallMode = o.mode === 'match' ? 'match' : 'stableford'
@@ -150,7 +159,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
     }
     const entries: Record<string, unknown> = { [key.setup]: setup }
     for (const r of rows) {
-      const p: StoredPlayer = { id: r.id, name: r.name.trim(), handicapIndex: Number(r.index), gender: r.gender, tee: r.tee || defaultTee }
+      const p: StoredPlayer = { id: r.id, name: r.name.trim(), handicapIndex: parseIndex(r.index)!, gender: r.gender, tee: r.tee || defaultTee }
       if (r.profileId) p.profileId = r.profileId
       entries[key.player(r.id)] = p
     }
@@ -336,7 +345,11 @@ export function CreateRound({ profile }: { profile: Profile }) {
                   {t === 'betterBall' && (
                     <label>
                       Format
-                      <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as 'stableford' | 'match' })}>
+                      <select value={o.mode} onChange={(e) => {
+                          const mode = e.target.value as 'stableford' | 'match'
+                          // Each format has its own standard allowance.
+                          updGame(t, { mode, allowance: String(Math.round(betterBallAllowance(mode) * 100)) })
+                        }}>
                         <option value="stableford">Stableford</option>
                         <option value="match">Match play</option>
                       </select>
@@ -365,6 +378,8 @@ export function CreateRound({ profile }: { profile: Profile }) {
           )
         })}
         {!course && <p className="muted small">Choose a course at the top to create the round.</p>}
+        {badIndex && <p className="warn small">Check {badIndex.name.trim() || 'the new player'}'s handicap. It should be from +10 to 54.</p>}
+        {badGame && <p className="warn small">Check {GAME_LABELS[badGame]}: the allowance is a whole number from 0 to 100, and money is a number like 1 or 0.50.</p>}
         <button className="primary block" disabled={!valid || busy} onClick={create}>
           {busy ? 'Creating…' : 'Create round'}
         </button>

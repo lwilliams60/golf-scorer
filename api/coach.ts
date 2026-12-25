@@ -2,12 +2,15 @@
 // The Anthropic API key stays here on the server (ANTHROPIC_API_KEY in Vercel), never in the app.
 
 import Anthropic from '@anthropic-ai/sdk'
+import { refuse } from './_signedIn.js'
 import { COACH_SCHEMA, COACH_SYSTEM, coachUserMessage, readCoachReply, type CoachRequest } from '../src/engine/coachPrompt.js'
 
 const env = (k: string) => (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env[k]
 
 export async function POST(request: Request) {
   if (!env('ANTHROPIC_API_KEY')) return Response.json({ error: 'not_configured' }, { status: 503 })
+  const no = await refuse(request)
+  if (no) return no
   const raw = await request.text()
   // A bag of 14 clubs plus round stats is a few KB. Refuse anything far bigger.
   if (raw.length > 40_000) return Response.json({ error: 'too_large' }, { status: 413 })

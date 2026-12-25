@@ -5,6 +5,7 @@ import { TeeSelect } from './TeeSelect'
 import { currentWolf, GAME_LABELS, stablefordPoints, type GameResult } from '../engine/games'
 import { moneyTotals, roundResults, settle } from '../engine/settle'
 import { ShareCards } from './ShareCards'
+import { missingScores, teamsOnly } from '../engine/finish'
 import type { ApproachBand, ApproachResult, HoleStats, Clip, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
 import { APPROACH_BANDS, approachBandLabel, holeFacts, PUTT_BANDS } from '../engine/stats'
 import { backend } from '../store/backend'
@@ -42,6 +43,12 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
   const closeAdd = useCallback(() => setAdding(null), [])
 
   if (status === 'loading' && !round) return <Shell title="Loading…" />
+  if (!round && status === 'offline')
+    return (
+      <Shell title="No signal">
+        <p className="pad">This round isn't saved on this phone yet. It will open by itself when your signal returns.</p>
+      </Shell>
+    )
   if (!round) return <Shell title="Round not found">{status === 'missing' && <p className="pad">Check the code and try again.</p>}</Shell>
   if (!me || !round.players.some((p) => p.id === me))
     return (
@@ -221,10 +228,12 @@ function Scorecard({
   const meP = byId(me)
   const scorer = group.scorer
   const canScore = (pid: string) => (scorer ? scorer === me : pid === me)
-  const mainAllowance = round.games.find((g) => g.type !== 'snake')?.allowance ?? 1
+  const mainGame = round.games.find((g) => g.type !== 'snake')
 
   const wolfGame = round.games.find((g) => g.type === 'wolf' && g.players.every((p) => group.players.includes(p)))
   const scrambleTeam = round.games.find((g) => g.type === 'scramble')?.teams?.find((t) => t.join('+') === group.players.join('+'))
+  // In a scramble-only round the team score is the only one there is.
+  const teamOnly = scrambleTeam != null && teamsOnly(round) != null
   const myStats: HoleStats = round.stats[me]?.[hole] ?? {}
   // The ring shows my round. Looking at another group, it shows their first player.
   const teamKey = scrambleTeam?.join('+')
@@ -241,7 +250,7 @@ function Scorecard({
   const toPar = played.reduce((t, d) => t + d.score! - d.par, 0)
   const strokesSoFar = played.reduce((t, d) => t + d.score!, 0)
   const stableford = teamKey ? undefined : round.games.find((g) => g.type === 'stableford' && g.players.includes(shown.id))
-  const stablefordHcp = stableford ? (stableford.gross ? 0 : playingHandicap(round.course, shown, stableford.allowance)) : 0
+  const stablefordHcp = stableford ? (stableford.gross ? 0 : playingHandicap(round.course, shown, stableford.allowance, stableford.exact)) : 0
   const points = stableford && round.course.holes.reduce((t, _, i) => t + (stablefordPoints(round, shown.id, i, stablefordHcp) ?? 0), 0)
   const setStat = (patch: Partial<HoleStats>) => set(key.stat(me, hole), { ...myStats, ...patch })
 
@@ -256,24 +265,26 @@ function Scorecard({
           ))}
         </select>
       )}
-      <HoleDial holes={dial} current={hole} onPick={setHole}>
-        {shown.id !== me && <span>{shown.name}</span>}
-        <span className="big">{played.length === 0 ? '–' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `−${-toPar}`}</span>
-        <span>{played.length === 0 ? 'No scores yet' : points != null ? `${points} points` : `${strokesSoFar} strokes`}</span>
-      </HoleDial>
-      <div className="legend">
-        <span>
-          <i style={{ background: '#3E7A4E' }} />
-          Under par
-        </span>
-        <span>
-          <i style={{ background: '#A9C3A8' }} />
-          Par
-        </span>
-        <span>
-          <i style={{ background: '#C9822B' }} />
-          Over par
-        </span>
+      <div className="dialrow">
+        <HoleDial holes={dial} current={hole} onPick={setHole}>
+          {shown.id !== me && <span>{shown.name}</span>}
+          <span className="big">{played.length === 0 ? '–' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `−${-toPar}`}</span>
+          <span>{played.length === 0 ? 'No scores yet' : points != null ? `${points} points` : `${strokesSoFar} strokes`}</span>
+        </HoleDial>
+        <div className="legend">
+          <span>
+            <i style={{ background: '#3E7A4E' }} />
+            Under par
+          </span>
+          <span>
+            <i style={{ background: '#A9C3A8' }} />
+            Par
+          </span>
+          <span>
+            <i style={{ background: '#C9822B' }} />
+            Over par
+          </span>
+        </div>
       </div>
 
       <section className="holesheet" ref={sheet} aria-label={`Hole ${h.n}`}>
@@ -327,7 +338,7 @@ function Scorecard({
 
         {group.players.map((pid) => {
           const p = byId(pid)
-          const ph = playingHandicap(round.course, p, mainAllowance)
+          const ph = playingHandicap(round.course, p, mainGame?.allowance ?? 1, mainGame?.exact)
           const strokes = strokesOnHole(ph, holeSI(h, p), n)
           const v = round.scores[pid]?.[hole] ?? null
           const clips = (round.clips ?? []).filter((c) => c.player === pid && c.hole === hole)
@@ -352,7 +363,7 @@ function Scorecard({
                   {v != null && v > 0 && ` · net ${v - strokes}`}
                 </div>
               </div>
-              <Stepper value={v} par={holePar(h, p)} disabled={!canScore(pid)} onChange={(nv) => set(key.score(pid, hole), nv)} />
+              {!teamOnly && <Stepper value={v} par={holePar(h, p)} disabled={!canScore(pid)} onChange={(nv) => set(key.score(pid, hole), nv)} />}
             </div>
           )
         })}
@@ -360,7 +371,7 @@ function Scorecard({
         {hole < 2 && <p className="muted small">Couldn't finish a hole? Tap the score again to mark P/U (picked up).</p>}
         {scorer && scorer !== me && <p className="muted small">{byId(scorer).name} is scoring for this group. You can still log your own shots below.</p>}
 
-        {group.players.includes(me) && <QuickStats par={holePar(h, meP)} gross={round.scores[me]?.[hole]} stats={myStats} onChange={setStat} />}
+        {group.players.includes(me) && !teamOnly && <QuickStats par={holePar(h, meP)} gross={round.scores[me]?.[hole]} stats={myStats} onChange={setStat} />}
         {group.players.includes(me) && hole === 0 && (
           <div className="statrow" style={{ marginTop: 14 }}>
             <span>My tees</span>
@@ -762,17 +773,8 @@ function Settle({ round }: { round: Round }) {
 }
 
 // ---------------- Finishing ----------------
-/** Holes each player is still missing a score on (1-based), only for players with gaps. */
-function missingScores(round: Round, players: string[]) {
-  const n = round.course.holes.length
-  return players
-    .map((id) => ({ id, holes: Array.from({ length: n }, (_, i) => i).filter((i) => round.scores[id]?.[i] == null) }))
-    .filter((m) => m.holes.length > 0)
-}
-
 function FinishButton({ round, players, onFinish, onGoTo }: { round: Round; players: string[]; onFinish: () => void; onGoTo: (hole: number) => void }) {
   const missing = missingScores(round, players)
-  const name = (id: string) => round.players.find((p) => p.id === id)?.name ?? id
   if (missing.length === 0)
     return (
       <button className="primary" onClick={onFinish}>
@@ -785,7 +787,7 @@ function FinishButton({ round, players, onFinish, onGoTo }: { round: Round; play
       <p className="small">
         <strong>Scores still needed to finish:</strong>
         <br />
-        {missing.map((m) => `${name(m.id)}: ${m.holes.map((i) => round.course.holes[i].n).join(', ')}`).join(' · ')}
+        {missing.map((m) => `${m.label}: ${m.holes.map((i) => round.course.holes[i].n).join(', ')}`).join(' · ')}
       </p>
       <button className="secondary block" onClick={() => onGoTo(first)}>
         Go to hole {round.course.holes[first].n}
@@ -860,7 +862,6 @@ function Summary({ round, me, onBack }: { round: Round; me: string; onBack: () =
   const totals = moneyTotals(results)
   const anyStake = round.games.some((g) => g.stake > 0)
   const missing = missingScores(round, round.players.map((p) => p.id))
-  const name = (id: string) => round.players.find((p) => p.id === id)?.name ?? id
   return (
     <main className="pad">
       <h2 style={{ marginTop: 4 }}>Round summary</h2>
@@ -868,7 +869,7 @@ function Summary({ round, me, onBack }: { round: Round; me: string; onBack: () =
         {round.course.name} · {new Date(round.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
       </p>
       {missing.length > 0 && (
-        <p className="small warn">Not everyone has finished yet, so these results may change. Still to come: {missing.map((m) => name(m.id)).join(', ')}.</p>
+        <p className="small warn">Not everyone has finished yet, so these results may change. Still to come: {missing.map((m) => m.label).join(', ')}.</p>
       )}
       <button className="share-cta" onClick={() => setSharing(true)}>
         <span className="share-cta-icon" aria-hidden="true">✦</span>

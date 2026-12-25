@@ -1,3 +1,4 @@
+import { indexText } from '../engine/handicap'
 import type { Round } from '../engine/types'
 import { key } from '../store/round'
 import type { StoredPlayer } from '../store/round'
@@ -59,7 +60,7 @@ export function GroupsPanel({
                     <strong>{p.name}</strong>
                     {pid === me && <span className="you">You</span>}
                     <span className="muted small">
-                      hcp {p.handicapIndex}
+                      hcp {indexText(p.handicapIndex)}
                       {!p.profileId ? ' · not joined yet' : ''}
                     </span>
                   </span>

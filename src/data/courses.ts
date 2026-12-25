@@ -55,11 +55,14 @@ export async function loadLibrary(): Promise<Course[]> {
   return [...local, ...shared.filter((s) => !local.some((l) => l.id === s.id))]
 }
 
-/** Saves a course on this phone and in the shared library so everyone can find it. */
+/**
+ * Saves a course on this phone and in the shared library so everyone can find it. A card someone else already shared
+ * stays as it is for everyone; this player's version is kept on their phone and in the rounds they set up.
+ */
 export async function addToLibrary(c: Course) {
   saveCourse(c)
   try {
-    await backend.upsert(LIBRARY, c.id, c)
+    await backend.addShared(LIBRARY, c.id, c)
   } catch {
     /* saved on this phone; shared next time */
   }

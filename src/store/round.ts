@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Clip, ClipReactions, Course, GameConfig, HoleStats, Player, Reaction, Round, WolfChoice } from '../engine/types'
-import { backend, localBackend, type Entries } from './backend'
+import { backend, keepCopy, localBackend, Refused, type Entries } from './backend'
 import { expandGames, placeGroups, type GameTemplate } from '../engine/groups'
 
 export interface Setup {
@@ -105,7 +105,11 @@ interface QueuedWrite {
 }
 const QUEUE_KEY = 'golf:queue'
 
+/** Used only while the phone's storage is full, so a score is still sent. */
+let spare: QueuedWrite[] | null = null
+
 function readQueue(): QueuedWrite[] {
+  if (spare) return spare
   try {
     return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]')
   } catch {
@@ -115,8 +119,9 @@ function readQueue(): QueuedWrite[] {
 function writeQueue(q: QueuedWrite[]) {
   try {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
+    spare = null
   } catch {
-    /* ignore */
+    spare = q
   }
 }
 
@@ -126,12 +131,17 @@ export async function flushQueue(): Promise<number> {
   flushing = true
   try {
     let q = readQueue()
-    while (q.length) {
-      const w = q[0]
+    // A round the server turns down must not hold up the scores for other rounds.
+    const refused = new Set<string>()
+    for (;;) {
+      const w = q.find((x) => !refused.has(x.code))
+      if (!w) break
       try {
         await backend.upsert(w.code, w.k, w.v)
-      } catch {
-        break
+      } catch (e) {
+        if (!(e instanceof Refused)) break
+        refused.add(w.code)
+        continue
       }
       // Only drop the write we just sent. If the player tapped again while it was in flight,
       // the newer value is still queued and goes next.
@@ -149,10 +159,14 @@ export async function flushQueue(): Promise<number> {
 export async function write(code: string, k: string, v: unknown) {
   // Always keep a local copy so the round works with no signal.
   if (backend.kind !== 'local') await localBackend.upsert(code, k, v)
-  const q = readQueue().filter((w) => !(w.code === code && w.k === k))
-  q.push({ code, k, v })
-  writeQueue(q)
+  enqueue(code, { [k]: v })
   await flushQueue()
+}
+
+function enqueue(code: string, entries: Entries) {
+  const q = readQueue().filter((w) => !(w.code === code && w.k in entries))
+  for (const [k, v] of Object.entries(entries)) q.push({ code, k, v })
+  writeQueue(q)
 }
 
 /** Write something from outside the round screen (a clip that has finished sending) and show it there straight away. */
@@ -163,8 +177,12 @@ export async function writeAndShow(code: string, k: string, v: unknown) {
 }
 const ENTRY_EVENT = 'golf:entry'
 
+/** Save several things at once on this phone and send them in the background, so a weak signal never holds up the screen. */
 export async function writeMany(code: string, entries: Entries) {
-  for (const [k, v] of Object.entries(entries)) await write(code, k, v)
+  if (backend.kind !== 'local') keepCopy(code, entries)
+  enqueue(code, entries)
+  const sent = flushQueue()
+  if (backend.kind === 'local') await sent
 }
 
 export function pendingCount() {
@@ -177,44 +195,55 @@ export function useRound(code: string) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'offline'>('loading')
   const [pending, setPending] = useState(pendingCount())
   const ref = useRef<Entries>({})
+  // Counts changes and remembers which one last touched each entry, to spot what changed while the server was answering.
+  const changes = useRef({ n: 0, last: new Map<string, number>() })
+  const touch = useCallback((k: string, v: unknown) => {
+    ref.current = { ...ref.current, [k]: v }
+    changes.current.last.set(k, ++changes.current.n)
+    setEntries(ref.current)
+  }, [])
 
   useEffect(() => {
     let alive = true
+    /** Read the round from the server and keep anything newer from this phone or a live update. False when it isn't there. */
+    const fetchRound = async () => {
+      const began = changes.current.n
+      const remote = await backend.load(code)
+      if (!alive) return true
+      if (!remote) return false
+      const newer = Object.fromEntries([...changes.current.last].filter(([, n]) => n > began).map(([k]) => [k, ref.current[k]]))
+      const mine = Object.fromEntries(readQueue().filter((w) => w.code === code).map((w) => [w.k, w.v]))
+      ref.current = { ...ref.current, ...remote, ...newer, ...mine }
+      setEntries(ref.current)
+      setStatus('ready')
+      if (backend.kind !== 'local') keepCopy(code, ref.current)
+      return true
+    }
     const apply = (k: string, v: unknown) => {
       // A live update can echo an older value while this phone still has a newer one waiting to send.
       if (readQueue().some((w) => w.code === code && w.k === k)) return
-      ref.current = { ...ref.current, [k]: v }
-      setEntries(ref.current)
+      touch(k, v)
+      if (backend.kind !== 'local') keepCopy(code, { [k]: v })
     }
     ;(async () => {
       const cached = await localBackend.load(code)
       if (cached && alive) {
         ref.current = cached
         setEntries(cached)
-        setStatus('ready')
+        // Part of a round, such as just my own name, isn't enough to show yet.
+        if (cached[key.setup]) setStatus('ready')
       }
       try {
-        const remote = await backend.load(code)
-        if (!alive) return
-        if (remote) {
-          // Keep local writes that haven't reached the server yet.
-          const mine = Object.fromEntries(readQueue().filter((w) => w.code === code).map((w) => [w.k, w.v]))
-          ref.current = { ...ref.current, ...remote, ...mine }
-          setEntries(ref.current)
-          setStatus('ready')
-          if (backend.kind !== 'local') for (const [k, v] of Object.entries(remote)) await localBackend.upsert(code, k, v)
-        } else if (!cached) setStatus('missing')
+        if (!(await fetchRound()) && !cached?.[key.setup]) setStatus('missing')
       } catch {
-        if (alive) setStatus(cached ? 'offline' : 'missing')
+        if (alive) setStatus('offline')
       }
     })()
     let unsub = backend.subscribe(code, apply)
     const unsubLocal = backend.kind === 'local' ? () => {} : localBackend.subscribe(code, apply)
     const shown = (ev: Event) => {
       const w = (ev as CustomEvent<QueuedWrite>).detail
-      if (w.code !== code) return
-      ref.current = { ...ref.current, [w.k]: w.v }
-      setEntries(ref.current)
+      if (w.code === code) touch(w.k, w.v)
     }
     window.addEventListener(ENTRY_EVENT, shown)
     // Safety net for when a phone sleeps or loses signal and misses live updates:
@@ -222,12 +251,7 @@ export function useRound(code: string) {
     const refresh = async () => {
       if (backend.kind === 'local') return
       try {
-        const remote = await backend.load(code)
-        if (!alive || !remote) return
-        const mine = Object.fromEntries(readQueue().filter((w) => w.code === code).map((w) => [w.k, w.v]))
-        ref.current = { ...ref.current, ...remote, ...mine }
-        setEntries(ref.current)
-        setStatus('ready')
+        await fetchRound()
       } catch {
         /* offline; try again next time */
       }
@@ -259,16 +283,15 @@ export function useRound(code: string) {
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', wake)
     }
-  }, [code])
+  }, [code, touch])
 
   const set = useCallback(
     async (k: string, v: unknown) => {
-      ref.current = { ...ref.current, [k]: v }
-      setEntries(ref.current)
+      touch(k, v)
       await write(code, k, v)
       setPending(pendingCount())
     },
-    [code],
+    [code, touch],
   )
 
   const round = entries ? assemble(code, entries) : null

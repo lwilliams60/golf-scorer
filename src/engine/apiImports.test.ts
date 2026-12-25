@@ -26,7 +26,7 @@ function walk(file: string, seen = new Set<string>(), bad: string[] = []) {
 }
 
 describe('server functions', () => {
-  for (const f of ['/api/coach.ts', '/api/sim-photo.ts', '/api/courses.ts', '/api/swing.ts'])
+  for (const f of ['/api/coach.ts', '/api/sim-photo.ts', '/api/courses.ts', '/api/swing.ts', '/api/_signedIn.ts'])
     it(`${f} imports work in Node`, () => {
       expect(walk(f)).toEqual([])
     })

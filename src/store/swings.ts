@@ -1,7 +1,7 @@
 import type { Angle } from '../engine/swing'
 import type { Hand, SwingReply, SwingRequest } from '../engine/swingPrompt'
 import { readSwingReply } from '../engine/swingPrompt'
-import { sb } from './backend'
+import { aiHeaders } from './backend'
 
 /** A finished review, kept on this phone. The video and stills aren't kept. */
 export interface SavedSwing {
@@ -49,12 +49,11 @@ const PROBLEMS: Record<string, string> = {
 }
 
 export async function askSwingCoach(body: SwingRequest): Promise<SwingReply> {
-  const token = sb ? (await sb.auth.getSession()).data.session?.access_token : undefined
   let r: Response
   try {
     r = await fetch('/api/swing', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: await aiHeaders(),
       body: JSON.stringify(body),
     })
   } catch {

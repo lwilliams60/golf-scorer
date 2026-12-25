@@ -67,7 +67,7 @@ export function CourseEditor({ course, onSave, onCancel }: { course?: Course; on
         <h1>{course ? 'Check the card' : 'Add a course'}</h1>
       </header>
       <main className="pad">
-        <p className="muted small">Copy these from the club's scorecard. It's saved on this phone and shared with everyone in the round.</p>
+        <p className="muted small">Copy these from the club's scorecard. It's saved on this phone and used in the rounds you set up. If the course isn't in the app yet, it's added for everyone.</p>
         <label className="field">
           Course name
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Donnington Valley" />

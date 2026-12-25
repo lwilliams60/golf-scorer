@@ -30,7 +30,21 @@ export function whsRound(x: number): number {
   return Math.sign(x) * Math.round(Math.abs(x) + 1e-9)
 }
 
-export function playingHandicap(course: Course, player: Player, allowance: number): number {
+/** Course Handicap before rounding. */
+function exactCourseHandicap(course: Course, player: Player): number {
+  const r = ratingFor(course, player)
+  if (player.courseHandicapOverride != null || !r) return courseHandicap(course, player)
+  return player.handicapIndex * (r.slope / 113) + (r.cr - r.par)
+}
+
+/**
+ * Course Handicap times the game's allowance. `exact` follows WHS since 2024: the allowance goes on the unrounded
+ * Course Handicap, so it's rounded once, with .5 going up. Rounds made before the app did this keep the old way,
+ * so results already settled don't move.
+ */
+export function playingHandicap(course: Course, player: Player, allowance: number, exact = false): number {
+  // At 100% the two are the same.
+  if (exact && allowance !== 1) return Math.round(exactCourseHandicap(course, player) * allowance + 1e-9) + 0
   return whsRound(courseHandicap(course, player) * allowance)
 }
 
@@ -58,3 +72,15 @@ export function teeLabel(tee: Tee, gender: Gender = 'm'): string {
   const total = tee.total || tee.yards.reduce((a, b) => a + (b || 0), 0)
   return [tee.name, r?.par ? `Par ${r.par}` : '', total ? `${total.toLocaleString('en-GB')} yds` : ''].filter(Boolean).join(' · ')
 }
+
+/** Reads a typed Handicap Index. Golfers write a better-than-scratch handicap as "+2", which is stored as -2. Null if it isn't one. */
+export function parseIndex(raw: string): number | null {
+  const m = /^([+-]?)(\d{1,2}(?:[.,]\d+)?)$/.exec(raw.trim())
+  if (!m) return null
+  const n = Number(m[2].replace(',', '.'))
+  if (m[1]) return n <= 10 ? 0 - n : null
+  return n <= 54 ? n : null
+}
+
+/** A Handicap Index the way golfers write it: -2 is "+2". */
+export const indexText = (index: number) => (index < 0 ? `+${-index}` : String(index))

@@ -5,6 +5,7 @@ import { deleteAccount, saveProfileToAccount, signInOn, signOut } from '../store
 import { go } from '../nav'
 import type { Gender } from '../engine/types'
 import { newId } from '../store/round'
+import { indexText, parseIndex } from '../engine/handicap'
 
 export function ProfileScreen({
   profile,
@@ -19,10 +20,11 @@ export function ProfileScreen({
   const [name, setName] = useState(profile?.name ?? suggestedName ?? '')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteErr, setDeleteErr] = useState('')
-  const [index, setIndex] = useState(profile ? String(profile.handicapIndex) : '')
+  const [index, setIndex] = useState(profile ? indexText(profile.handicapIndex) : '')
   const [gender, setGender] = useState<Gender>(profile?.gender ?? 'm')
-  const idx = Number(index)
-  const valid = name.trim() && index.trim() !== '' && !Number.isNaN(idx) && idx >= -10 && idx <= 54
+  const idx = parseIndex(index)
+  const valid = name.trim() && idx != null
+  const plus = /^[+-]/.test(index.trim())
 
   return (
     <div className="screen">
@@ -44,6 +46,11 @@ export function ProfileScreen({
           Handicap Index
           <input inputMode="decimal" value={index} onChange={(e) => setIndex(e.target.value)} placeholder="e.g. 14.2" />
         </label>
+        {/* The iPhone number pad has no + key. */}
+        <button className="link small" onClick={() => setIndex(plus ? index.trim().slice(1) : `+${index.trim()}`)}>
+          {plus ? 'Not a plus handicap' : 'Better than scratch? Add a +'}
+        </button>
+        {index.trim().length > 1 && idx == null && <p className="warn small">Enter a handicap from +10 to 54.</p>}
         <div className="field">
           Card
           <div className="seg">
@@ -59,6 +66,7 @@ export function ProfileScreen({
           className="primary block"
           disabled={!valid}
           onClick={() => {
+            if (idx == null) return
             const p: Profile = { id: profile?.id ?? newId(), name: name.trim(), handicapIndex: idx, gender }
             saveProfileToAccount(p).catch(() => {})
             onSave(p)
