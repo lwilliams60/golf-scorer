@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Profile } from '../store/profile'
 import { deleteMyRound, isUnfinished, loadMyRounds, type MyRound } from '../store/history'
-import { RoundDock, RoundList } from './RoundList'
+import { RoundList, StartButtons } from './RoundList'
 import { TabBar } from './TabBar'
 
 export function RoundsScreen({ profile }: { profile: Profile }) {
@@ -23,7 +23,8 @@ export function RoundsScreen({ profile }: { profile: Profile }) {
       <header className="top">
         <h1>Rounds</h1>
       </header>
-      <main className="pad stack withdock withtabs">
+      <main className="pad stack withtabs">
+        <StartButtons />
         {!mine && <p className="muted">Loading your rounds…</p>}
         {mine && mine.length === 0 && (
           <section className="card">
@@ -53,7 +54,6 @@ export function RoundsScreen({ profile }: { profile: Profile }) {
           </section>
         )}
       </main>
-      <RoundDock />
       <TabBar on="rounds" />
     </div>
   )

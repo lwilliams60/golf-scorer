@@ -174,7 +174,7 @@ export function ShareCards({ round, playerId, onClose }: { round: Round; playerI
         <div className="seg share-theme" role="group" aria-label="Card colour">
           {(['green', 'ivory'] as CardTheme[]).map((t) => (
             <button key={t} className={theme === t ? 'on' : ''} onClick={() => setTheme(t)} aria-pressed={theme === t}>
-              {t === 'green' ? 'Green' : 'Ivory'}
+              {t === 'green' ? 'Dark' : 'Light'}
             </button>
           ))}
         </div>

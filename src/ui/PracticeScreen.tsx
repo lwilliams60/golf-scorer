@@ -3,7 +3,7 @@ import { go } from '../nav'
 import type { Profile } from '../store/profile'
 import { loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { summarise, type Summary } from '../engine/stats'
-import { clubKind, clubShort, parseSimCsv, simDrills, summariseClubs, type ClubSummary, type Drill } from '../engine/sim'
+import { parseSimCsv, simDrills, summariseClubs, type Drill } from '../engine/sim'
 import { addSession, allShots, loadSessions, removeSession } from '../store/sim'
 import { newId } from '../store/round'
 import { mergeReadings, photoShots, readPhotoReply, type PhotoReading } from '../engine/photoRead'
@@ -11,6 +11,9 @@ import { courseFacts, readCoachReply, type CoachReply, type CoachRequest } from 
 import { shortDate } from './Insights'
 import { SwingCard } from './SwingReview'
 import { TabBar } from './TabBar'
+import { BagChart } from './BagChart'
+import { VideoIcon } from './ClipBits'
+import { photo as coursePhoto } from './Photo'
 
 export function PracticeScreen({ profile }: { profile: Profile }) {
   const [sessions, setSessions] = useState(loadSessions)
@@ -20,6 +23,12 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
   const photo = useRef<HTMLInputElement>(null)
   const [reading, setReading] = useState<PhotoReading | null>(null)
   const [photoBusy, setPhotoBusy] = useState(0)
+  const [adding, setAdding] = useState(false)
+  const addCard = useRef<HTMLElement>(null)
+  const swings = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (adding) addCard.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [adding])
   useEffect(() => {
     loadMyRounds(profile).then(setMine)
   }, [profile])
@@ -37,7 +46,9 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
     addSession({ id: newId(), date: new Date().toISOString().slice(0, 10), source: r.source, fileName: f.name, shots: r.shots })
     setSessions(loadSessions())
     const n = new Set(r.shots.map((s) => s.club)).size
-    setMsg({ text: `Added ${r.shots.length} shots with ${n} club${n === 1 ? '' : 's'} from ${r.source}.${r.skipped ? ` ${r.skipped} rows without a club or carry were skipped.` : ''}` })
+    setMsg({
+      text: `Added ${r.shots.length} shots with ${n} club${n === 1 ? '' : 's'} from ${r.source}.${r.skipped ? ` ${r.skipped} rows without a club or carry were skipped.` : ''}`,
+    })
   }
 
   async function onPhotos(files: File[]) {
@@ -107,10 +118,32 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
     })
   }
 
+  // Once there are sessions, the form stays out of the way until it's asked for or has something to say.
+  const showAdd = !sessions.length || adding || photoBusy > 0 || reading != null || msg != null
+
   return (
     <div className="screen">
-      <header className="top">
+      <header className="phero prac" style={coursePhoto}>
         <h1>Practice</h1>
+        <p style={{ marginTop: 8 }}>
+          {sessions.length
+            ? `${sessions.length} session${sessions.length === 1 ? '' : 's'}, ${allShots(sessions).length} shots. Last one ${shortDate(sessions[0].date)}.`
+            : 'Range numbers and swing videos, turned into drills.'}
+        </p>
+        <div className="ptiles">
+          <button onClick={() => (showAdd ? addCard.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) : setAdding(true))}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <strong>Range session</strong>
+            <span>Photo or file</span>
+          </button>
+          <button onClick={() => swings.current?.scrollIntoView({ behavior: 'smooth' })}>
+            <VideoIcon />
+            <strong>Swing review</strong>
+            <span>One short video</span>
+          </button>
+        </div>
       </header>
       <main className="pad practice withtabs">
         {sessions.length === 0 && (
@@ -132,90 +165,101 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
             </ol>
           </section>
         )}
-        <section className="card">
-          <h2 className="ct">{sessions.length ? 'Add another session' : 'Add your first session'}</h2>
-          <p className="muted small">
-            Snap the TrackMan or simulator screen, or upload a screenshot or CSV export. Works with TrackMan, Garmin R10, Rapsodo, Foresight, SkyTrak and most other launch monitors.
-          </p>
-          <input
-            ref={photo}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              const fs = Array.from(e.target.files ?? [])
-              if (fs.length) onPhotos(fs)
-              e.target.value = ''
-            }}
-          />
-          <button className="primary block photo-btn" disabled={photoBusy > 0} onClick={() => photo.current?.click()}>
-            {photoBusy ? `Reading ${photoBusy > 1 ? `${photoBusy} photos` : 'your photo'}… (up to a minute)` : 'Take a photo or upload screenshots'}
-          </button>
-          <p className="muted small photo-hint">Long report? Pick all the screenshots at once (up to 10) and they're joined into one session.</p>
-          <input
-            ref={file}
-            type="file"
-            accept=".csv,text/csv,text/plain"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) onFile(f)
-              e.target.value = ''
-            }}
-          />
-          <button className="secondary block" onClick={() => file.current?.click()}>
-            Upload a CSV file
-          </button>
-          {reading && <PhotoReview reading={reading} onChange={setReading} onSave={savePhoto} onCancel={() => setReading(null)} />}
-          {msg && <p className={`small ${msg.bad ? 'warn' : ''}`}>{msg.text}</p>}
-          {sessions.length > 0 && (
-            <details className="sessions">
-              <summary className="muted small">
-                {sessions.length} session{sessions.length === 1 ? '' : 's'} · {allShots(sessions).length} shots
-              </summary>
-              <ul>
-                {sessions.map((s) => (
-                  <li key={s.id}>
-                    <span className="small">
-                      {shortDate(s.date)} · {s.source} · {s.shots.length} shots
-                    </span>
-                    <button
-                      className="link small"
-                      onClick={() => {
-                        removeSession(s.id)
-                        setSessions(loadSessions())
-                      }}
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </section>
+        {showAdd && (
+          <section className="card" ref={addCard}>
+            <h2 className="ct">{sessions.length ? 'Add another session' : 'Add your first session'}</h2>
+            <p className="muted small">
+              Snap the TrackMan or simulator screen, or upload a screenshot or CSV export. Works with TrackMan, Garmin R10, Rapsodo, Foresight, SkyTrak and most other launch
+              monitors.
+            </p>
+            <input
+              ref={photo}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                const fs = Array.from(e.target.files ?? [])
+                if (fs.length) onPhotos(fs)
+                e.target.value = ''
+              }}
+            />
+            <button className="primary block photo-btn" disabled={photoBusy > 0} onClick={() => photo.current?.click()}>
+              {photoBusy ? `Reading ${photoBusy > 1 ? `${photoBusy} photos` : 'your photo'}… (up to a minute)` : 'Take a photo or upload screenshots'}
+            </button>
+            <p className="muted small photo-hint">Long report? Pick all the screenshots at once (up to 10) and they're joined into one session.</p>
+            <input
+              ref={file}
+              type="file"
+              accept=".csv,text/csv,text/plain"
+              hidden
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) onFile(f)
+                e.target.value = ''
+              }}
+            />
+            <button className="secondary block" onClick={() => file.current?.click()}>
+              Upload a CSV file
+            </button>
+            {reading && <PhotoReview reading={reading} onChange={setReading} onSave={savePhoto} onCancel={() => setReading(null)} />}
+            {msg && <p className={`small ${msg.bad ? 'warn' : ''}`}>{msg.text}</p>}
+          </section>
+        )}
 
-        <SwingCard handicapIndex={profile.handicapIndex} clubs={clubs} course={courseFacts(course)} />
+        {drills[0] && <FirstDrill key={drills[0].title} d={drills[0]} />}
+        {drills.length > 1 && (
+          <section className="card morelist">
+            <h2 className="ct">More drills for you</h2>
+            {drills.slice(1).map((d, i) => (
+              <DrillRow key={d.title} n={i + 2} d={d} />
+            ))}
+          </section>
+        )}
 
         {clubs.length > 0 ? (
           <>
-            <Bag clubs={clubs} />
+            {!drills.length && (
+              <section className="card">
+                <h2 className="ct">Nothing stands out</h2>
+                <p className="muted small" style={{ margin: 0 }}>
+                  Your carry and spread look consistent. Add another session after your next practice to keep track.
+                </p>
+              </section>
+            )}
+            <BagChart clubs={clubs} />
             <AiCoach req={{ handicapIndex: profile.handicapIndex, clubs, course: courseFacts(course), ruleDrills: drills.map((d) => d.title) }} />
-            <section className="card">
-              <h2 className="ct">Your drills</h2>
-              <p className="cs">
-                Long game and approach, from your simulator numbers{course ? ` and your last ${Math.min(SNAPSHOT, mine.length)} rounds` : ''}.
-              </p>
-              {drills.length ? (
-                drills.map((d, i) => <DrillCard key={i} d={d} />)
-              ) : (
-                <p className="muted small">Nothing stands out. Your carry and spread look consistent. Import another session after your next practice to keep track.</p>
-              )}
-            </section>
           </>
         ) : (
           sessions.length > 0 && <p className="muted small">Each club needs at least 3 shots before it shows here.</p>
+        )}
+        <div ref={swings} style={{ scrollMarginTop: 60 }}>
+          <SwingCard handicapIndex={profile.handicapIndex} clubs={clubs} course={courseFacts(course)} />
+        </div>
+        {sessions.length > 0 && (
+          <details className="card sessions">
+            <summary>
+              {sessions.length} session{sessions.length === 1 ? '' : 's'} · {allShots(sessions).length} shots
+            </summary>
+            <ul>
+              {sessions.map((s) => (
+                <li key={s.id}>
+                  <span className="small">
+                    {shortDate(s.date)} · {s.source} · {s.shots.length} shots
+                  </span>
+                  <button
+                    className="link small"
+                    onClick={() => {
+                      removeSession(s.id)
+                      setSessions(loadSessions())
+                    }}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </main>
       <TabBar on="practice" />
@@ -223,66 +267,59 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
   )
 }
 
-function Bag({ clubs }: { clubs: ClubSummary[] }) {
-  const max = Math.max(...clubs.map((c) => c.carryHigh))
-  const scale = (x: number) => (x / (max * 1.04)) * 100
-  const hasSide = clubs.some((c) => c.sideLow != null)
+const DRILL_AREA = { long: 'Long game', approach: 'Approach' }
+
+/** The drill that matters most, with its steps a tap away. */
+function FirstDrill({ d }: { d: Drill }) {
+  const [open, setOpen] = useState(false)
   return (
-    <section className="card">
-      <h2 className="ct">My bag</h2>
-      <p className="cs">Typical carry, with the range most shots land in</p>
-      <div className="bag">
-        {clubs.map((c) => (
-          <div className="bag-row" key={c.club}>
-            <span className="bag-club">{clubShort(c.club)}</span>
-            <span className="bag-track">
-              <span className="bag-range" style={{ left: `${scale(c.carryLow)}%`, width: `${Math.max(scale(c.carryHigh) - scale(c.carryLow), 1.5)}%` }} />
-              <span className={`bag-dot ${clubKind(c.club)}`} style={{ left: `${scale(c.carry)}%` }} />
-            </span>
-            <span className="bag-carry">
-              <b>{c.carry}</b>
-              <span className="muted"> yds</span>
-            </span>
-          </div>
-        ))}
-      </div>
-      {hasSide && (
-        <>
-          <h3 className="csub">Left and right</h3>
-          <div className="bag">
-            {clubs
-              .filter((c) => c.sideLow != null)
-              .map((c) => {
-                const w = 40
-                const pos = (x: number) => 50 + (Math.max(-w, Math.min(w, x)) / w) * 50
-                return (
-                  <div className="bag-row" key={c.club}>
-                    <span className="bag-club">{clubShort(c.club)}</span>
-                    <span className="bag-track side">
-                      <span className="bag-centre" />
-                      <span className="bag-range" style={{ left: `${pos(c.sideLow!)}%`, width: `${Math.max(pos(c.sideHigh!) - pos(c.sideLow!), 1.5)}%` }} />
-                      <span className={`bag-dot ${clubKind(c.club)}`} style={{ left: `${pos(c.sideBias!)}%` }} />
-                    </span>
-                    <span className="bag-carry small">{c.sideHigh! - c.sideLow! > 0 ? `${c.sideHigh! - c.sideLow!} yds wide` : 'average only'}</span>
-                  </div>
-                )
-              })}
-          </div>
-          <p className="muted small bag-axis">
-            <span>Left</span>
-            <span>Target</span>
-            <span>Right</span>
-          </p>
-        </>
+    <section className="card firstdrill">
+      <span className="l">Work on this first</span>
+      <h2>{d.title}</h2>
+      <p>{d.why}</p>
+      {open && (
+        <ol>
+          {d.how.map((h, i) => (
+            <li key={i}>{h}</li>
+          ))}
+        </ol>
       )}
+      <button className="primary block" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Hide the drill' : 'Show me the drill'}
+      </button>
     </section>
+  )
+}
+
+function DrillRow({ n, d }: { n: number; d: Drill }) {
+  return (
+    <details>
+      <summary>
+        <span className="n">{n}</span>
+        <span>
+          <strong>{d.title}</strong>
+          <span className="muted small">{DRILL_AREA[d.area]}</span>
+        </span>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </summary>
+      <div className="body small">
+        <p>{d.why}</p>
+        <ol>
+          {d.how.map((h, i) => (
+            <li key={i}>{h}</li>
+          ))}
+        </ol>
+      </div>
+    </details>
   )
 }
 
 function DrillCard({ d }: { d: Drill }) {
   return (
     <div className="drill">
-      <span className={`drill-tag ${d.area}`}>{d.area === 'long' ? 'Long game' : 'Approach'}</span>
+      <span className={`drill-tag ${d.area}`}>{DRILL_AREA[d.area]}</span>
       <h3>{d.title}</h3>
       <p className="small">{d.why}</p>
       <ol className="small">
@@ -341,7 +378,7 @@ function AiCoach({ req }: { req: CoachRequest }) {
       } else
         setErr(
           j?.error === 'not_configured'
-            ? "The AI coach isn't switched on yet. The drills below still work."
+            ? "The AI coach isn't switched on yet. Your other drills still work."
             : j?.error === 'busy'
               ? 'The coach is busy. Try again in a minute.'
               : "Couldn't reach the coach. Check your signal and try again.",

@@ -23,41 +23,41 @@ interface Palette {
 
 const PALETTES: Record<CardTheme, Palette> = {
   green: {
-    bg: '#183528',
-    bg2: '#0E2218',
-    ink: '#F3EEE1',
-    muted: '#B7C2B4',
-    brass: '#D9BC78',
-    line: 'rgba(217, 188, 120, 0.35)',
-    up: '#C9E59A',
-    upInk: '#132A1F',
-    down: '#EF9A80',
-    downInk: '#132A1F',
-    soft: 'rgba(217, 188, 120, 0.14)',
+    bg: '#1F4637',
+    bg2: '#122B22',
+    ink: '#F6F8F3',
+    muted: '#C4D3C6',
+    brass: '#F0B65C',
+    line: 'rgba(240, 182, 92, 0.35)',
+    up: '#B9DDB4',
+    upInk: '#17352A',
+    down: '#E9A06C',
+    downInk: '#17352A',
+    soft: 'rgba(240, 182, 92, 0.14)',
   },
   ivory: {
-    bg: '#F7F2E6',
-    bg2: '#EAE2CF',
-    ink: '#132A1F',
-    muted: '#5E6B5F',
-    brass: '#9C7A33',
-    line: 'rgba(156, 122, 51, 0.4)',
-    up: '#1F5A3A',
-    upInk: '#F7F2E6',
-    down: '#B5523A',
-    downInk: '#F7F2E6',
-    soft: 'rgba(156, 122, 51, 0.12)',
+    bg: '#F6F8F3',
+    bg2: '#D5E2D6',
+    ink: '#17352A',
+    muted: '#4C6257',
+    brass: '#4C7F5C',
+    line: 'rgba(76, 127, 92, 0.4)',
+    up: '#2F6B43',
+    upInk: '#FFFFFF',
+    down: '#B0661A',
+    downInk: '#FFFFFF',
+    soft: 'rgba(76, 127, 92, 0.12)',
   },
 }
 
-const SERIF = "'Playfair Display', Georgia, 'Times New Roman', serif"
-const SANS = "Manrope, Inter, -apple-system, 'Segoe UI', Roboto, sans-serif"
+const SERIF = "Newsreader, Georgia, 'Times New Roman', serif"
+const SANS = "Figtree, -apple-system, 'Segoe UI', Roboto, sans-serif"
 
 /** Canvas only uses web fonts once they have loaded, so wait for the ones the cards draw with. */
 export async function loadCardFonts() {
   if (!document.fonts) return
   await Promise.all(
-    ['700 100px "Playfair Display"', 'italic 600 100px "Playfair Display"', '500 40px Manrope', '700 40px Manrope', '800 40px Manrope'].map((f) =>
+    ['500 100px Newsreader', 'italic 500 100px Newsreader', '500 40px Figtree', '700 40px Figtree', '600 40px Figtree'].map((f) =>
       document.fonts.load(f).catch(() => []),
     ),
   )
@@ -126,14 +126,14 @@ function background(c: Ctx, p: Palette, theme: CardTheme) {
   c.fillRect(0, 0, CARD_W, CARD_H)
   // A soft light from the top, like evening sun on the course.
   const glow = c.createRadialGradient(CARD_W / 2, 360, 40, CARD_W / 2, 360, 900)
-  glow.addColorStop(0, theme === 'green' ? 'rgba(217, 188, 120, 0.16)' : 'rgba(255, 255, 255, 0.7)')
-  glow.addColorStop(1, theme === 'green' ? 'rgba(217, 188, 120, 0)' : 'rgba(255, 255, 255, 0)')
+  glow.addColorStop(0, theme === 'green' ? 'rgba(240, 182, 92, 0.16)' : 'rgba(255, 255, 255, 0.7)')
+  glow.addColorStop(1, theme === 'green' ? 'rgba(240, 182, 92, 0)' : 'rgba(255, 255, 255, 0)')
   c.fillStyle = glow
   c.fillRect(0, 0, CARD_W, CARD_H)
   // Fairway stripes along the bottom.
   c.save()
   const stripe = c.createLinearGradient(0, CARD_H - 620, 0, CARD_H)
-  const tone = theme === 'green' ? '243, 238, 225' : '31, 90, 58'
+  const tone = theme === 'green' ? '246, 248, 243' : '31, 90, 58'
   stripe.addColorStop(0, `rgba(${tone}, 0)`)
   stripe.addColorStop(1, `rgba(${tone}, ${theme === 'green' ? 0.07 : 0.08})`)
   c.fillStyle = stripe
@@ -185,10 +185,10 @@ function header(c: Ctx, p: Palette, kicker: string, d: ShareCardData) {
   c.fillStyle = p.brass
   c.textAlign = 'center'
   c.textBaseline = 'alphabetic'
-  font(c, 800, 28)
+  font(c, 700, 28)
   spaced(c, kicker.toUpperCase(), CARD_W / 2, 296, 7)
   c.fillStyle = p.ink
-  font(c, 700, 68, SERIF)
+  font(c, 500, 68, SERIF)
   const lines = wrap2(c, d.course, CARD_W - 240)
   lines.forEach((l, i) => c.fillText(l, CARD_W / 2, 392 + i * 80))
   const y = 392 + (lines.length - 1) * 80 + 60
@@ -202,7 +202,7 @@ function header(c: Ctx, p: Palette, kicker: string, d: ShareCardData) {
 function footer(c: Ctx, p: Palette) {
   c.textAlign = 'center'
   c.fillStyle = p.brass
-  font(c, 'italic 600', 44, SERIF)
+  font(c, 'italic 500', 44, SERIF)
   c.fillText('Golf Scorer', CARD_W / 2, CARD_H - 236)
   c.strokeStyle = p.line
   c.lineWidth = 2
@@ -236,7 +236,7 @@ function holeMark(c: Ctx, p: Palette, h: CardHole, x: number, y: number, r: numb
     c.beginPath()
     c.arc(x, y, r + 9, 0, Math.PI * 2)
     c.stroke()
-    text = p.upInk === '#132A1F' ? '#132A1F' : '#F7F2E6'
+    text = p.upInk === '#17352A' ? '#17352A' : '#FFFFFF'
   } else if (d === -1) {
     c.fillStyle = p.up
     c.beginPath()
@@ -262,7 +262,7 @@ function holeMark(c: Ctx, p: Palette, h: CardHole, x: number, y: number, r: numb
   c.fillStyle = text
   c.textAlign = 'center'
   c.textBaseline = 'middle'
-  font(c, 800, r * 0.95)
+  font(c, 700, r * 0.95)
   c.fillText(h.score == null ? '–' : String(h.score), x, y + 2)
   c.textBaseline = 'alphabetic'
 }
@@ -300,9 +300,9 @@ function statTiles(c: Ctx, p: Palette, tiles: { label: string; value: string }[]
     c.stroke()
     c.fillStyle = p.ink
     c.textAlign = 'center'
-    c.fillText(fitText(c, t.value, w - 24, 800, 64, SANS), x + w / 2, top + 106)
+    c.fillText(fitText(c, t.value, w - 24, 700, 64, SANS), x + w / 2, top + 106)
     c.fillStyle = p.brass
-    font(c, 800, 22)
+    font(c, 700, 22)
     spaced(c, t.label.toUpperCase(), x + w / 2, top + 156, 3)
   })
 }
@@ -312,11 +312,11 @@ function scoreCard(c: Ctx, p: Palette, d: ShareCardData) {
   // Big gross score.
   c.fillStyle = p.ink
   c.textAlign = 'center'
-  font(c, 700, 300, SERIF)
+  font(c, 500, 300, SERIF)
   c.fillText(String(d.gross || '–'), CARD_W / 2, y0 + 330)
   // To par pill.
   const label = `${toParText(d.toPar)}${d.toPar === 0 ? ' par' : ''}  ·  ${d.holesPlayed === d.holesTotal ? `${d.holesTotal} holes` : `${d.holesPlayed} of ${d.holesTotal} holes`}`
-  font(c, 800, 36)
+  font(c, 700, 36)
   const w = c.measureText(label).width + 72
   const good = d.toPar <= 0
   c.fillStyle = good ? p.up : p.soft
@@ -348,7 +348,7 @@ function distribution(c: Ctx, p: Palette, d: ShareCardData, top: number) {
     { n: d.birdies, label: 'Birdies', colour: p.up },
     { n: d.pars, label: 'Pars', colour: p.muted },
     { n: d.bogeys, label: 'Bogeys', colour: p.down },
-    { n: d.doubles, label: 'Double+', colour: p.downInk === '#132A1F' ? '#B65F49' : '#7E3524' },
+    { n: d.doubles, label: 'Double+', colour: p.downInk === '#17352A' ? '#C9702F' : '#7A430C' },
   ].filter((x) => x.n > 0)
   const total = parts.reduce((s, x) => s + x.n, 0)
   if (!total) return top
@@ -390,10 +390,10 @@ function highlightsCard(c: Ctx, p: Palette, d: ShareCardData) {
   let y = y0 + 30
   c.fillStyle = p.ink
   c.textAlign = 'center'
-  font(c, 700, 150, SERIF)
+  font(c, 500, 150, SERIF)
   c.fillText(String(d.gross || '–'), CARD_W / 2, y + 140)
   c.fillStyle = d.toPar <= 0 ? p.up : p.brass
-  font(c, 800, 40)
+  font(c, 700, 40)
   c.fillText(d.toPar === 0 ? 'Level par' : `${toParText(d.toPar)} to par`, CARD_W / 2, y + 206)
   y = distribution(c, p, d, y + 250)
   y += 30
@@ -408,10 +408,10 @@ function highlightsCard(c: Ctx, p: Palette, d: ShareCardData) {
     c.lineTo(CARD_W - 160, y)
     c.stroke()
     c.fillStyle = p.brass
-    font(c, 800, 26)
+    font(c, 700, 26)
     spaced(c, h.label.toUpperCase(), CARD_W / 2, y + 62, 6)
     c.fillStyle = p.ink
-    c.fillText(fitText(c, h.value, CARD_W - 260, 700, 76, SERIF), CARD_W / 2, y + 146)
+    c.fillText(fitText(c, h.value, CARD_W - 260, 500, 76, SERIF), CARD_W / 2, y + 146)
     if (h.detail) {
       c.fillStyle = p.muted
       c.fillText(fitText(c, h.detail, CARD_W - 260, 600, 34, SANS), CARD_W / 2, y + 196)
@@ -428,7 +428,7 @@ function boardCard(c: Ctx, p: Palette, d: ShareCardData) {
   const won = g.myPos === 1
   if (g.myPos) {
     c.fillStyle = won ? p.brass : p.ink
-    font(c, 700, 96, SERIF)
+    font(c, 500, 96, SERIF)
     const ordinal = `${g.myPos}${['th', 'st', 'nd', 'rd'][g.myPos % 100 >= 11 && g.myPos % 100 <= 13 ? 0 : g.myPos % 10] ?? 'th'}`
     c.fillText(won ? 'Winner' : `${ordinal} place`, CARD_W / 2, y0 + 150)
     c.fillStyle = p.muted
@@ -476,19 +476,19 @@ function boardCard(c: Ctx, p: Palette, d: ShareCardData) {
       c.lineWidth = 2
       c.stroke()
     }
-    c.fillStyle = lead ? (p.upInk === '#132A1F' ? '#132A1F' : '#F7F2E6') : p.ink
+    c.fillStyle = lead ? (p.upInk === '#17352A' ? '#17352A' : '#FFFFFF') : p.ink
     c.textAlign = 'center'
-    font(c, 800, 30)
+    font(c, 700, 30)
     c.fillText(String(r.pos), 170, mid + 1)
     c.fillStyle = p.ink
     c.textAlign = 'left'
     const valueFont = Math.min(52, rowH * 0.42)
-    font(c, 800, valueFont)
+    font(c, 700, valueFont)
     const vw = c.measureText(r.display).width
-    c.fillText(fitText(c, r.name, CARD_W - 360 - vw - 40, r.me ? 800 : 600, Math.min(46, rowH * 0.4), SANS), 230, mid + 1)
+    c.fillText(fitText(c, r.name, CARD_W - 360 - vw - 40, r.me ? 700 : 600, Math.min(46, rowH * 0.4), SANS), 230, mid + 1)
     c.textAlign = 'right'
     c.fillStyle = r.me || lead ? p.brass : p.ink
-    font(c, 800, valueFont)
+    font(c, 700, valueFont)
     c.fillText(r.display, CARD_W - 140, mid + 1)
     c.textBaseline = 'alphabetic'
   })

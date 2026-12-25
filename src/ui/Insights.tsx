@@ -1,7 +1,6 @@
 import type { Focus, RoundFacts, Summary } from '../engine/stats'
 import { APPROACH_BANDS, PUTT_BANDS } from '../engine/stats'
-import { BENCHMARK_SOURCE, benchmarkFor, hcpLabel, playsLike, playsLikeLabel } from '../data/benchmarks'
-import { CardIcon, ChipIcon, FlagIcon, PuttIcon, TeeIcon } from './GolfIcons'
+import { BENCHMARK_SOURCE, benchmarkFor, hcpLabel } from '../data/benchmarks'
 
 const pct = (x: number | null) => (x == null ? '–' : `${Math.round(x * 100)}%`)
 const num = (x: number | null, d = 1) => (x == null ? '–' : x.toFixed(d))
@@ -59,7 +58,7 @@ export function SgBars({ s }: { s: Summary }) {
             <span>{label}</span>
             <div className="sgtrack">
               {v != null && (
-                <div className="sgbar" style={{ left: v >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? 'var(--up)' : 'var(--bad)' }} />
+                <div className="sgbar" style={{ left: v >= 0 ? '50%' : `${50 - w}%`, width: `${w}%`, background: v >= 0 ? 'var(--up-bar)' : 'var(--down)' }} />
               )}
             </div>
             <span className={`sgval ${tone}`}>{v == null ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`}</span>
@@ -123,108 +122,53 @@ export function shortDate(iso: string) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 }
 
-/** The five headline numbers for the home screen. */
 type Tone = 'good' | 'bad' | ''
 
-interface KeyTile {
-  label: string
-  icon: React.ReactNode
-  value: string
-  typical: string
-  tone: Tone
-  /** 0..1 along the bar, further right is better. */
-  pos: number | null
-  mark: number
-  pill: string
-}
-
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
+const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`
 
+/** The headline numbers for the home screen, as bars with a tick for a typical golfer off the same handicap. */
 export function KeyStats({ s, index }: { s: Summary; index: number }) {
   const b = benchmarkFor(index)
-  const typical = `typical ${hcpLabel(index)}`
-  // Higher is better for everything here except putts and score to par.
-  const tone = (mine: number | null, theirs: number, lowerIsBetter = false): Tone =>
-    mine == null ? '' : Math.abs(mine - theirs) < (lowerIsBetter ? 0.5 : 0.03) ? '' : (lowerIsBetter ? mine < theirs : mine > theirs) ? 'good' : 'bad'
-  const arrow = (t: Tone) => (t === 'good' ? '▲ ' : t === 'bad' ? '▼ ' : '')
-  const likePill = (stat: 'gir' | 'scrambling' | 'putts', mine: number | null, t: Tone) =>
-    mine == null ? '' : t ? `${arrow(t)}Like ${playsLikeLabel(playsLike(stat, mine))}` : 'On your level'
-  const pctTile = (label: string, icon: React.ReactNode, mine: number | null, theirs: number, stat?: 'gir' | 'scrambling'): KeyTile => {
-    const t = tone(mine, theirs)
-    const diff = mine == null ? 0 : Math.round(Math.abs(mine - theirs) * 100)
-    return {
-      label,
-      icon,
-      value: pct(mine),
-      typical: `${typical} ${pct(theirs)}`,
-      tone: t,
-      pos: mine,
-      mark: theirs,
-      pill: stat ? likePill(stat, mine, t) : mine == null ? '' : t ? `${arrow(t)}${diff}% ${t === 'good' ? 'over' : 'under'}` : 'On your level',
-    }
+  const share = (label: string, mine: number | null, theirs: number) => {
+    const diff = mine == null ? 0 : Math.round(mine * 100) - Math.round(theirs * 100)
+    const tone: Tone = mine == null || Math.abs(mine - theirs) < 0.03 ? '' : mine > theirs ? 'good' : 'bad'
+    const note = mine == null ? 'No data yet' : diff === 0 ? 'on your level' : `${Math.abs(diff)}% ${diff > 0 ? 'over' : 'under'}`
+    return { label, value: pct(mine), note, tone, pos: mine, mark: theirs }
   }
-  // Putts run the other way, so the bar shows 40 putts at the left and 26 at the right.
-  const puttPos = (x: number) => clamp01((40 - x) / 14)
-  const puttTone = tone(s.puttsPerRound, b.putts, true)
-  const tiles: KeyTile[] = [
-    pctTile('Fairways', <TeeIcon />, s.fairways, b.fairways),
-    pctTile('Greens in reg', <FlagIcon />, s.gir, b.gir, 'gir'),
-    pctTile('Scrambling', <ChipIcon />, s.scrambling, b.scrambling, 'scrambling'),
-    {
-      label: 'Putts',
-      icon: <PuttIcon />,
-      value: num(s.puttsPerRound),
-      typical: `${typical} ${num(b.putts)}`,
-      tone: puttTone,
-      pos: s.puttsPerRound == null ? null : puttPos(s.puttsPerRound),
-      mark: puttPos(b.putts),
-      pill: likePill('putts', s.puttsPerRound, puttTone),
-    },
+  // Lower is better for putts and score to par, so their bars run the other way: a longer bar is always better.
+  const lower = (label: string, mine: number | null, theirs: number, value: string, worst: number, best: number) => {
+    const pos = (x: number) => clamp01((worst - x) / (worst - best))
+    const diff = mine == null ? 0 : mine - theirs
+    const tone: Tone = mine == null || Math.abs(diff) < 0.5 ? '' : diff < 0 ? 'good' : 'bad'
+    const note = mine == null ? 'No data yet' : Math.abs(diff) < 0.05 ? 'on your level' : `${Math.abs(diff).toFixed(1)} ${diff < 0 ? 'better' : 'more'}`
+    return { label, value, note, tone, pos: mine == null ? null : pos(mine), mark: pos(theirs) }
+  }
+  const rows = [
+    share('Greens hit', s.gir, b.gir),
+    share('Scrambling', s.scrambling, b.scrambling),
+    share('Fairways hit', s.fairways, b.fairways),
+    lower('Putts a round', s.puttsPerRound, b.putts, num(s.puttsPerRound), 40, 26),
+    lower('Score to par', s.toParAvg, b.toPar, s.toParAvg == null ? '–' : signed(s.toParAvg), Math.max(36, (s.toParAvg ?? 0) + 4), -4),
   ]
-  const signed = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`
-  const heroTone = tone(s.toParAvg, b.toPar, true)
   return (
     <div className="ks">
-      <div className={`tile hero ${heroTone}`}>
-        <div className="hero-text">
-          <div className="tile-head">
-            <span className="ic"><CardIcon /></span>
-            <span className="l">
-              Scoring average{s.fullRounds ? ` · ${s.fullRounds} round${s.fullRounds > 1 ? 's' : ''}` : ''}
-            </span>
+      {rows.map((r) => (
+        <div className="ks-row" key={r.label}>
+          <div className="ks-top">
+            <span>{r.label}</span>
+            <span className={`s ${r.tone}`}>{r.note}</span>
+            <span className="v">{r.value}</span>
           </div>
-          <span className="s">
-            {s.toParAvg != null ? `${signed(s.toParAvg)} to par · ${typical} ${signed(b.toPar)}` : 'No full rounds yet'}
-          </span>
-          {s.toParAvg != null && (
-            <span className="ribbon">
-              {heroTone === 'good' ? '★ ' : ''}Scoring like {playsLikeLabel(playsLike('toPar', s.toParAvg))}
-            </span>
-          )}
-        </div>
-        <span className="v">{num(s.scoringAvg)}</span>
-      </div>
-      {tiles.map((t) => (
-        <div className={`tile ${t.tone}`} key={t.label}>
-          <div className="tile-head">
-            <span className="ic">{t.icon}</span>
-            <span className="l">{t.label}</span>
+          <div className={`bar ${r.tone}`}>
+            {r.pos != null && <i style={{ width: `${clamp01(r.pos) * 100}%` }} />}
+            <b style={{ left: `${clamp01(r.mark) * 100}%` }} />
           </div>
-          <span className="v">{t.value}</span>
-          <div className="bar">
-            {t.pos != null && <i style={{ width: `${clamp01(t.pos) * 100}%` }} />}
-            <b style={{ left: `${clamp01(t.mark) * 100}%` }} />
-          </div>
-          <div className="cap">
-            <span>{t.pos != null ? 'You' : 'No data yet'}</span>
-            <span>{t.typical}</span>
-          </div>
-          {t.pill && <span className="pill">{t.pill}</span>}
         </div>
       ))}
-      <span className="muted small benchnote">
-        Lime means you're beating a typical {hcpLabel(index)}, coral means there's room to grow. Typical figures: {BENCHMARK_SOURCE}.
-      </span>
+      <p className="muted benchnote">
+        Green means you're beating a typical {hcpLabel(index)}, amber means there's room to grow. Typical figures: {BENCHMARK_SOURCE}.
+      </p>
     </div>
   )
 }

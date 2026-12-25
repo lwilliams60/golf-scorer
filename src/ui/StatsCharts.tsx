@@ -1,16 +1,16 @@
-import type { ReactNode } from 'react'
 import type { Summary } from '../engine/stats'
 import { APPROACH_BANDS, PUTT_BANDS } from '../engine/stats'
 import type { StatsView, Tip } from '../engine/statsView'
 
-const MONO = "'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, monospace"
-const LIME = '#C9F27B'
-const AMBER = '#F2C230'
-const ORANGE = '#F29D52'
-const RED = '#FF6B57'
-const SAND = '#E8DCC0'
-const DIM = '#9DB8A5'
-const GRIDLINE = '#7FB48F'
+const PINE = '#17352A'
+const AMBER = '#B86E1B'
+const SAND = '#EFE3C4'
+const BUNKER = '#7A6532'
+const RED = '#A83A2A'
+const ROUGH = '#CFDECB'
+const SERIF = { fontFamily: 'var(--display)' }
+/** Dot colours, shared with the legends under each graphic. */
+export const DOT = { good: PINE, miss: AMBER, bunker: BUNKER, penalty: RED }
 const pc = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : '–')
 
 /** A repeatable 0..1 value, so the dots don't jump about on every render. */
@@ -19,99 +19,108 @@ function jitter(seed: number) {
   return x - Math.floor(x)
 }
 
-export function TipBox({ tip, icon = '!' }: { tip: Tip | null; icon?: ReactNode }) {
-  if (!tip) return null
+type Spot = [x: number, y: number]
+
+/** Up to `max` repeatable spots, kept apart from each other while there is room. */
+function scatter(n: number, seed: number, place: (a: number, b: number) => Spot, max = 60): Spot[] {
+  const out: Spot[] = []
+  let k = 0
+  for (let i = 0; i < Math.min(n, max); i++) {
+    let best: Spot = [0, 0]
+    let bestGap = -1
+    for (let t = 0; t < 14; t++, k++) {
+      const p = place(jitter(seed + k * 2), jitter(seed + k * 2 + 1))
+      const gap = Math.min(...out.map((o) => Math.hypot(o[0] - p[0], o[1] - p[1])), 99)
+      if (gap > bestGap) [best, bestGap] = [p, gap]
+      if (gap > 10) break
+    }
+    out.push(best)
+  }
+  return out
+}
+
+function Dots({ spots, color }: { spots: Spot[]; color: string }) {
   return (
-    <div className="tip">
-      <span className="tip-i" aria-hidden="true">{icon}</span>
-      <div>
-        <b>{tip.title}</b> {tip.body}
-      </div>
-    </div>
+    <>
+      {spots.map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r={4.3} fill={color} stroke="#fff" strokeWidth={1.2} />
+      ))}
+    </>
   )
 }
 
-function GridDefs({ id }: { id: string }) {
+function Figure({ x, y, value, label, anchor = 'middle', size = 24 }: { x: number; y: number; value: string; label: string; anchor?: 'start' | 'middle' | 'end'; size?: number }) {
   return (
-    <defs>
-      <pattern id={id} width="16" height="16" patternUnits="userSpaceOnUse">
-        <path d="M16 0H0V16" fill="none" stroke="#1C4A30" strokeWidth="1" />
-      </pattern>
-    </defs>
-  )
-}
-
-function Chip({ x, y, value, label, color, anchor = 'start' }: { x: number; y: number; value: string; label: string; color: string; anchor?: 'start' | 'end' }) {
-  const w = 76
-  const X = anchor === 'end' ? x - w : x
-  return (
-    <g>
-      <rect x={X} y={y} width={w} height={40} rx={8} fill="#0D2A1A" stroke={color} strokeWidth={1} />
-      <text x={X + 10} y={y + 19} fill={color} fontSize={16} fontWeight={700} fontFamily={MONO}>
+    <g textAnchor={anchor} fill={PINE}>
+      <text x={x} y={y} fontSize={size} style={SERIF}>
         {value}
       </text>
-      <text x={X + 10} y={y + 32} fill={DIM} fontSize={9} letterSpacing=".06em">
+      <text x={x} y={y + 16} fontSize={12.5}>
         {label}
       </text>
     </g>
   )
 }
 
+export function TipBox({ tip }: { tip: Tip | null }) {
+  if (!tip) return null
+  return (
+    <div className="tip">
+      <b>{tip.title.replace(/\.$/, '')}</b>
+      <span>{tip.body}</span>
+    </div>
+  )
+}
+
 /** Top-down fairway with one dot per drive in the zone it finished. */
-export function FairwayGraphic({ v, penaltiesPerRound }: { v: StatsView; penaltiesPerRound: number | null }) {
+export function FairwayGraphic({ v }: { v: StatsView }) {
   const t = v.tee
-  const fw = 'M128 300 C118 220 120 140 132 40 L194 40 C206 140 208 220 198 300Z'
-  const dots = (n: number, xc: number, xs: number, color: string, seed: number) =>
-    Array.from({ length: Math.min(n, 80) }, (_, i) => (
-      <circle key={`${seed}-${i}`} cx={xc + (jitter(seed + i * 2) - 0.5) * xs} cy={84 + jitter(seed + i * 2 + 1) * 130} r={3.1} fill={color} stroke="#123823" strokeWidth={0.8} />
-    ))
-  const count = (n: number) => `${n} drive${n === 1 ? '' : 's'}`
+  const H = t.bunker || t.penalty ? 316 : 276
+  const fw = `M116 ${H}C106 210 116 110 126 0H200C210 110 220 210 210 ${H}Z`
+  const zone =
+    (x0: number, x1: number) =>
+    (a: number, b: number): Spot => [x0 + a * (x1 - x0), 72 + b * 138]
   return (
     <div className="panel">
-      <svg viewBox="0 0 326 300" role="img" aria-label={`Fairways ${pc(t.fairway, t.total)}, left ${pc(t.left, t.total)}, right ${pc(t.right, t.total)}`}>
-        <GridDefs id="fwgrid" />
+      <svg
+        viewBox={`0 0 326 ${H}`}
+        role="img"
+        aria-label={`Fairways ${pc(t.fairway, t.total)}, left ${pc(t.left, t.total)}, right ${pc(t.right, t.total)}, bunker ${pc(t.bunker, t.total)}, penalty ${pc(t.penalty, t.total)}`}
+      >
         <defs>
-          <linearGradient id="fwfill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#2F7A45" />
-            <stop offset="1" stopColor="#1F5C34" />
-          </linearGradient>
           <clipPath id="fwclip">
             <path d={fw} />
           </clipPath>
         </defs>
-        <rect width="326" height="300" fill="url(#fwgrid)" />
-        <path d={fw} fill="url(#fwfill)" />
+        <rect width="326" height={H} fill={ROUGH} />
+        <path d={fw} fill="#8DB585" />
         <g clipPath="url(#fwclip)">
-          {Array.from({ length: 10 }, (_, i) => (
-            <rect key={i} x={100} y={40 + i * 26} width={130} height={13} fill="#fff" opacity={0.05} />
+          {Array.from({ length: 5 }, (_, i) => (
+            <rect key={i} x={100} y={i * 64 + 8} width={126} height={32} fill="#9BC092" />
           ))}
         </g>
-        <path d={fw} fill="none" stroke={LIME} strokeWidth={1.2} opacity={0.8} />
-        <line x1={163} y1={292} x2={163} y2={60} stroke="#fff" strokeDasharray="3 4" opacity={0.5} />
-        <circle cx={163} cy={292} r={4} fill="#fff" />
-        {dots(t.left, 72, 70, AMBER, 11)}
-        {dots(t.fairway, 163, 52, LIME, 101)}
-        {dots(t.right, 256, 60, ORANGE, 211)}
-        {dots(t.penalty, 306, 14, RED, 311)}
-        <g fontSize={10} textAnchor="middle" fontFamily={MONO}>
-          <text x={72} y={236} fill={AMBER}>{count(t.left)}</text>
-          <text x={163} y={236} fill={LIME}>{count(t.fairway)}</text>
-          <text x={256} y={236} fill={ORANGE}>{count(t.right)}</text>
-        </g>
-        <Chip x={8} y={10} value={pc(t.left, t.total)} label="MISS LEFT" color={AMBER} />
-        <Chip x={125} y={4} value={pc(t.fairway, t.total)} label="FAIRWAY" color={LIME} />
-        <Chip x={318} y={10} value={pc(t.right, t.total)} label="MISS RIGHT" color={ORANGE} anchor="end" />
-        <text x={318} y={290} fill={GRIDLINE} fontSize={9} fontFamily={MONO} textAnchor="end">
-          PENALTIES {penaltiesPerRound == null ? '–' : penaltiesPerRound.toFixed(1)}/RD
-        </text>
+        <path d={`M163 ${H - 14}V${H - 52}`} stroke={PINE} strokeWidth={1.5} strokeDasharray="3 5" />
+        <circle cx={163} cy={H - 14} r={5} fill="#fff" stroke={PINE} strokeWidth={1.5} />
+        <Dots spots={scatter(t.left, 11, zone(16, 104))} color={AMBER} />
+        <Dots spots={scatter(t.fairway, 101, zone(130, 196))} color={PINE} />
+        <Dots spots={scatter(t.right, 211, zone(222, 310))} color={AMBER} />
+        <Figure x={60} y={34} value={pc(t.left, t.total)} label="Left" />
+        <Figure x={163} y={34} value={pc(t.fairway, t.total)} label="Fairway" />
+        <Figure x={266} y={34} value={pc(t.right, t.total)} label="Right" />
         {t.bunker > 0 && (
           <g>
-            <path d="M14 268 C30 258 92 258 106 268 C118 280 96 294 60 294 C24 294 2 282 14 268Z" fill={SAND} opacity={0.9} />
-            {Array.from({ length: Math.min(t.bunker, 24) }, (_, i) => (
-              <circle key={`fb${i}`} cx={26 + jitter(600 + i) * 70} cy={266 + jitter(700 + i) * 20} r={2.8} fill="#8A7A55" stroke={SAND} strokeWidth={0.8} />
-            ))}
-            <text x={60} y={254} fill={SAND} fontSize={10} textAnchor="middle" fontFamily={MONO}>
+            <path d="M16 262C28 246 80 244 96 256C112 270 96 286 58 287C22 288 6 276 16 262Z" fill={SAND} />
+            <Dots spots={scatter(t.bunker, 600, (a, b) => [26 + a * 62, 258 + b * 18], 20)} color={BUNKER} />
+            <text x={58} y={304} textAnchor="middle" fontSize={12.5} fill={PINE}>
               {t.bunker} in bunkers
+            </text>
+          </g>
+        )}
+        {t.penalty > 0 && (
+          <g>
+            <Dots spots={scatter(t.penalty, 311, (a, b) => [232 + a * 74, 258 + b * 18], 20)} color={RED} />
+            <text x={269} y={304} textAnchor="middle" fontSize={12.5} fill={PINE}>
+              {t.penalty} {t.penalty === 1 ? 'penalty' : 'penalties'}
             </text>
           </g>
         )}
@@ -120,91 +129,56 @@ export function FairwayGraphic({ v, penaltiesPerRound }: { v: StatsView; penalti
   )
 }
 
-/** Green from above with the miss zones around it, shaded by how often each one happens. */
-export function GreenGraphic({ v, gir }: { v: StatsView; gir: number | null }) {
+/** Green from above with a dot for every approach: on the green, or where it missed. */
+export function GreenGraphic({ v }: { v: StatsView }) {
   const a = v.approach
-  const missed = a.total - a.green
   const cx = 163
-  const cy = 148
-  const share = (n: number) => (missed ? n / missed : 0)
-  const polar = (deg: number, r: number) => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)]
-  const sector = (a0: number, a1: number, n: number, key: string) => {
-    const [x0, y0] = polar(a0, 124)
-    const [x1, y1] = polar(a1, 124)
-    const [x2, y2] = polar(a1, 78)
-    const [x3, y3] = polar(a0, 78)
-    return <path key={key} d={`M${x0} ${y0} A124 124 0 0 1 ${x1} ${y1} L${x2} ${y2} A78 78 0 0 0 ${x3} ${y3}Z`} fill={AMBER} opacity={0.06 + share(n) * 0.55} />
+  const cy = 122
+  const ring =
+    (a0: number, a1: number) =>
+    (p: number, q: number): Spot => {
+      const t = ((a0 + p * (a1 - a0)) * Math.PI) / 180
+      const k = 0.83 + q * 0.17
+      return [cx + 100 * k * Math.cos(t), cy + 90 * k * Math.sin(t)]
+    }
+  const onGreen = (p: number, q: number): Spot => {
+    const r = Math.sqrt(q)
+    return [cx + 56 * r * Math.cos(p * 2 * Math.PI), cy + 4 + 45 * r * Math.sin(p * 2 * Math.PI)]
   }
-  const ring = (n: number, a0: number, a1: number, r0: number, r1: number, color: string, seed: number) =>
-    Array.from({ length: Math.min(n, 60) }, (_, i) => {
-      const [x, y] = polar(a0 + jitter(seed + i * 2) * (a1 - a0), r0 + jitter(seed + i * 2 + 1) * (r1 - r0))
-      return <circle key={`${seed}-${i}`} cx={x} cy={y} r={3} fill={color} stroke="#123823" strokeWidth={0.8} />
-    })
-  const tag = (x: number, y: number, n: number, label: string, anchor: 'start' | 'middle' | 'end') => (
-    <g key={label}>
-      <text x={x} y={y} fill="#fff" fontSize={15} fontWeight={700} textAnchor={anchor} fontFamily={MONO}>
-        {pc(n, missed)}
-      </text>
-      <text x={x} y={y + 12} fill={DIM} fontSize={8.5} textAnchor={anchor} letterSpacing=".06em">
-        {label}
-      </text>
-    </g>
-  )
   return (
     <div className="panel">
-      <svg viewBox="0 0 326 300" role="img" aria-label={`Greens in regulation ${gir == null ? 'not recorded' : `${Math.round(gir * 100)}%`}`}>
-        <GridDefs id="grgrid" />
-        <defs>
-          <radialGradient id="grfill">
-            <stop offset="0" stopColor="#3C9256" />
-            <stop offset="1" stopColor="#25693C" />
-          </radialGradient>
-        </defs>
-        <rect width="326" height="300" fill="url(#grgrid)" />
-        {sector(45, 135, a.short, 's')}
-        {sector(225, 315, a.long, 'l')}
-        {sector(135, 225, a.left, 'lf')}
-        {sector(-45, 45, a.right, 'r')}
-        {[45, 135, 225, 315].map((d) => {
-          const [x1, y1] = polar(d, 78)
-          const [x2, y2] = polar(d, 124)
-          return <line key={d} x1={x1} y1={y1} x2={x2} y2={y2} stroke={GRIDLINE} strokeWidth={0.8} strokeDasharray="2 3" />
-        })}
-        <circle cx={cx} cy={cy} r={124} fill="none" stroke={GRIDLINE} strokeWidth={0.8} strokeDasharray="2 4" />
-        <path d="M163 82 C210 80 236 112 232 150 C228 190 196 214 160 212 C120 210 92 186 94 148 C96 108 122 84 163 82Z" fill="url(#grfill)" stroke={LIME} strokeWidth={1.2} />
-        {[0.8, 0.6, 0.4].map((k, i) => (
-          <ellipse key={k} cx={cx + 24 * (1 - k)} cy={cy - 16 * (1 - k)} rx={68 * k} ry={62 * k} fill="none" stroke={LIME} strokeWidth={0.7} opacity={0.35 - i * 0.05} />
-        ))}
-        <path d="M238 196 C252 186 276 190 280 204 C284 218 258 226 244 220 C232 214 228 204 238 196Z" fill={SAND} opacity={0.9} />
-        {ring(a.green, 0, 360, 24, 56, LIME, 7)}
-        {ring(a.short, 55, 125, 86, 118, AMBER, 41)}
-        {ring(a.long, 240, 300, 86, 110, AMBER, 83)}
-        {ring(a.left, 150, 210, 86, 118, AMBER, 127)}
-        {ring(a.right, -35, 35, 86, 110, AMBER, 163)}
-        {Array.from({ length: Math.min(a.bunker, 12) }, (_, i) => (
-          <circle key={`b${i}`} cx={248 + jitter(400 + i) * 24} cy={200 + jitter(500 + i) * 16} r={3} fill="#8A7A55" stroke={SAND} strokeWidth={0.8} />
-        ))}
-        <line x1={182} y1={150} x2={182} y2={122} stroke="#fff" strokeWidth={1.5} />
-        <path d="M182 122 L196 127 L182 132Z" fill={AMBER} />
-        <rect x={cx - 30} y={cy - 15} width={60} height={30} rx={8} fill="#0D2A1A" opacity={0.92} />
-        <text x={cx} y={cy + 2} fill={LIME} fontSize={16} fontWeight={700} textAnchor="middle" fontFamily={MONO}>
-          {gir == null ? '–' : `${Math.round(gir * 100)}%`}
-        </text>
-        <text x={cx} y={cy + 12} fill={DIM} fontSize={7.5} textAnchor="middle" letterSpacing=".08em">
-          GIR
-        </text>
-        {tag(cx, 16, a.long, 'LONG', 'middle')}
-        {tag(cx, 286, a.short, 'SHORT', 'middle')}
-        {tag(8, 40, a.left, 'LEFT', 'start')}
-        {tag(318, 40, a.right, 'RIGHT', 'end')}
-        {tag(318, 276, a.bunker, 'BUNKER', 'end')}
+      <svg
+        viewBox="0 0 326 244"
+        role="img"
+        aria-label={`${a.total} approaches: ${pc(a.green, a.total)} on the green, ${pc(a.short, a.total)} short, ${pc(a.long, a.total)} long, ${pc(a.left, a.total)} left, ${pc(a.right, a.total)} right, ${pc(a.bunker, a.total)} in a bunker`}
+      >
+        <rect width="326" height="244" fill={ROUGH} />
+        <ellipse cx={cx} cy={cy} rx={108} ry={98} fill="#B4CFAE" />
+        <path d={`M${cx - 68} ${cy + 6}c-4-42 36-64 74-60s68 30 64 64-36 56-74 52-60-18-64-56z`} fill="#7FAE78" />
+        <Dots spots={scatter(a.green, 7, onGreen)} color={PINE} />
+        <Dots spots={scatter(a.short, 41, ring(55, 125))} color={AMBER} />
+        <Dots spots={scatter(a.long, 83, ring(238, 302))} color={AMBER} />
+        <Dots spots={scatter(a.left, 127, ring(150, 212))} color={AMBER} />
+        <Dots spots={scatter(a.right, 163, ring(-32, 30))} color={AMBER} />
+        {a.bunker > 0 && (
+          <g>
+            <path d="M262 182c14-12 42-10 48 4s-10 24-28 23-32-15-20-27z" fill={SAND} />
+            <Dots spots={scatter(a.bunker, 400, (p, q) => [268 + p * 34, 184 + q * 16], 14)} color={BUNKER} />
+          </g>
+        )}
+        <path d={`M${cx + 4} ${cy + 2}v-30l18 6-18 7`} fill="#F0B65C" stroke={PINE} strokeWidth={1.6} />
+        <Figure x={12} y={26} value={pc(a.long, a.total)} label="Long" anchor="start" size={20} />
+        <Figure x={12} y={cy} value={pc(a.left, a.total)} label="Left" anchor="start" size={20} />
+        <Figure x={314} y={cy} value={pc(a.right, a.total)} label="Right" anchor="end" size={20} />
+        <Figure x={12} y={220} value={pc(a.short, a.total)} label="Short" anchor="start" size={20} />
+        <Figure x={314} y={26} value={pc(a.bunker, a.total)} label="Bunker" anchor="end" size={20} />
       </svg>
     </div>
   )
 }
 
 /** Greens hit from each approach distance, as columns. */
-export function DistanceBars({ s }: { s: Summary }) {
+export function DistanceBars({ s, typical }: { s: Summary; typical: number }) {
   const bands = APPROACH_BANDS.map((b) => {
     const x = s.approachByBand.find((y) => y.band === b.id)
     return { label: b.label.replace('Under 100', '<100'), shots: x?.shots ?? 0, rate: x && x.shots ? x.greens / x.shots : null }
@@ -215,9 +189,7 @@ export function DistanceBars({ s }: { s: Summary }) {
       {bands.map((b) => (
         <div className="dbar" key={b.label}>
           <span className="dv">{b.rate == null ? '–' : `${Math.round(b.rate * 100)}%`}</span>
-          <div className="dtrack">
-            {b.rate != null && <i className={b.rate >= 0.5 ? 'hi' : b.rate >= 0.35 ? 'mid' : 'lo'} style={{ height: `${Math.max(4, b.rate * 100)}%` }} />}
-          </div>
+          <div className="dtrack">{b.rate != null && <i className={b.rate >= typical ? 'hi' : 'lo'} style={{ height: `${Math.max(4, b.rate * 100)}%` }} />}</div>
           <span className="dl">{b.label}</span>
           <span className="dn">{b.shots ? `${b.shots} shot${b.shots > 1 ? 's' : ''}` : ''}</span>
         </div>
@@ -230,13 +202,15 @@ export function DistanceBars({ s }: { s: Summary }) {
 export function Ring({ value, typical, good }: { value: number | null; typical: number; good: boolean | null }) {
   const r = 56
   const c = 2 * Math.PI * r
-  const color = good == null ? 'var(--muted)' : good ? 'var(--up)' : 'var(--down)'
+  const color = good == null ? '#A9C3A8' : good ? 'var(--up-bar)' : 'var(--down)'
   return (
     <svg viewBox="0 0 140 140" className="ring" aria-hidden="true">
-      <circle cx="70" cy="70" r={r} fill="none" stroke="var(--card-2)" strokeWidth="14" />
-      {value != null && <circle cx="70" cy="70" r={r} fill="none" stroke={color} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${Math.max(0.01, value) * c} ${c}`} transform="rotate(-90 70 70)" />}
-      <line x1="70" y1="4" x2="70" y2="22" transform={`rotate(${typical * 360} 70 70)`} stroke="var(--ink)" strokeWidth="3" strokeLinecap="round" />
-      <text x="70" y="78" textAnchor="middle" fontSize="26" fontWeight="800" fill="var(--ink)" fontFamily="var(--display)">
+      <circle cx="70" cy="70" r={r} fill="none" stroke="var(--track)" strokeWidth="14" />
+      {value != null && value > 0 && (
+        <circle cx="70" cy="70" r={r} fill="none" stroke={color} strokeWidth="14" strokeDasharray={`${value * c} ${c}`} transform="rotate(-90 70 70)" />
+      )}
+      <line x1="70" y1="4" x2="70" y2="24" transform={`rotate(${typical * 360} 70 70)`} stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" />
+      <text x="70" y="80" textAnchor="middle" fontSize="32" fill="var(--ink)" style={SERIF}>
         {value == null ? '–' : `${Math.round(value * 100)}%`}
       </text>
     </svg>
@@ -245,38 +219,43 @@ export function Ring({ value, typical, good }: { value: number | null; typical: 
 
 /** Average putts from each first-putt distance, laid out as rings around the hole. */
 export function PuttingGraphic({ s }: { s: Summary }) {
-  const xs = [280, 226, 168, 106, 44]
-  const radii = [64, 120, 180, 244]
+  const cx = 163
+  const cy = 262
+  const rings: [number, string][] = [
+    [262, '#BCD4B6'],
+    [214, '#A8C7A1'],
+    [166, '#94B98D'],
+    [118, '#7FAA79'],
+    [70, '#8DB585'],
+  ]
+  // Nearest the hole first, like the bands.
+  const at = [48, 96, 144, 192, 240]
   return (
     <div className="panel">
-      <svg viewBox="0 0 326 170" role="img" aria-label="Average putts from each first-putt distance">
-        <GridDefs id="ptgrid" />
-        <rect width="326" height="170" fill="url(#ptgrid)" />
-        {radii.map((r) => (
-          <circle key={r} cx={318} cy={85} r={r} fill="none" stroke={GRIDLINE} strokeWidth={0.9} strokeDasharray="2 4" />
+      <svg viewBox="0 0 326 288" role="img" aria-label="Average putts from each first-putt distance">
+        <rect width="326" height="288" fill={ROUGH} />
+        {rings.map(([r, c]) => (
+          <circle key={r} cx={cx} cy={cy} r={r} fill={c} />
         ))}
-        <circle cx={318} cy={85} r={7} fill="#0D2A1A" stroke={LIME} strokeWidth={1.5} />
         {PUTT_BANDS.map((b, i) => {
           const x = s.puttsByBand.find((y) => y.band === b.id)
-          const v = x?.avgPutts ?? null
-          const color = v == null ? DIM : v >= 2.5 ? RED : v >= 2 ? AMBER : LIME
           return (
-            <g key={b.id} textAnchor="middle">
-              <text x={xs[i]} y={84} fill={color} fontSize={17} fontWeight={700} fontFamily={MONO}>
-                {v == null ? '–' : v.toFixed(1)}
+            <g key={b.id} fill={PINE}>
+              <text x={cx - 8} y={cy - at[i] + 8} textAnchor="end" fontSize={25} style={SERIF}>
+                {x?.avgPutts == null ? '–' : x.avgPutts.toFixed(1)}
               </text>
-              <text x={xs[i]} y={100} fill={DIM} fontSize={9} letterSpacing=".04em">
-                {b.label.replace('Under 3 ft', '<3 FT').replace(' ft', ' FT')}
+              <text x={cx + 6} y={cy - at[i] + (x?.holes ? 0 : 6)} fontSize={13} fontWeight={500}>
+                {b.label}
               </text>
-              <text x={xs[i]} y={113} fill={GRIDLINE} fontSize={8.5} fontFamily={MONO}>
-                {x?.holes ? `${x.holes} holes` : ''}
-              </text>
+              {x?.holes ? (
+                <text x={cx + 6} y={cy - at[i] + 14} fontSize={11}>
+                  {x.holes} hole{x.holes === 1 ? '' : 's'}
+                </text>
+              ) : null}
             </g>
           )
         })}
-        <text x={8} y={160} fill={GRIDLINE} fontSize={9} fontFamily={MONO}>
-          AVG PUTTS BY FIRST-PUTT DISTANCE
-        </text>
+        <circle cx={cx} cy={cy} r={8} fill={PINE} />
       </svg>
     </div>
   )
@@ -285,22 +264,20 @@ export function PuttingGraphic({ s }: { s: Summary }) {
 /** Score to par per full round, oldest to newest, with the typical figure as a dashed line. Up is better. */
 export function TrendLine({ trend, typical }: { trend: { toPar: number }[]; typical: number }) {
   if (trend.length < 2) return null
-  const pts = trend.slice(-12)
+  const pts = trend.slice(-8)
   const vals = [...pts.map((p) => p.toPar), typical]
-  const lo = Math.min(...vals) - 1
-  const hi = Math.max(...vals) + 1
-  const W = 150
-  const H = 56
-  const y = (v: number) => ((v - lo) / (hi - lo)) * H
-  const x = (i: number) => (i / (pts.length - 1)) * W
+  const lo = Math.min(...vals)
+  const hi = Math.max(...vals)
+  const y = (v: number) => 5 + ((v - lo) / (hi - lo || 1)) * 38
+  const x = (i: number) => 3 + (i / (pts.length - 1)) * 132
   return (
-    <svg viewBox={`0 0 ${W} ${H + 16}`} className="trend" aria-label="Score to par trend">
-      <line x1={0} y1={y(typical)} x2={W} y2={y(typical)} stroke="#9CC47A" strokeDasharray="3 4" />
-      <polyline points={pts.map((p, i) => `${x(i)},${y(p.toPar)}`).join(' ')} fill="none" stroke="#F6D452" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1].toPar)} r={3.5} fill="#F6D452" />
-      <text x={W} y={H + 14} textAnchor="end" fill="#D7E7CF" fontSize={10}>
-        dashed: typical
-      </text>
-    </svg>
+    <div className="trend">
+      <svg viewBox="0 0 140 48" role="img" aria-label={`Score to par over your last ${pts.length} full rounds, up is better`}>
+        <line x1={3} y1={y(typical)} x2={135} y2={y(typical)} stroke="#4C6257" strokeOpacity={0.6} strokeDasharray="2 4" />
+        <polyline points={pts.map((p, i) => `${x(i)},${y(p.toPar)}`).join(' ')} fill="none" stroke="#3E7A4E" strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={135} cy={y(pts[pts.length - 1].toPar)} r={4} fill="#3E7A4E" />
+      </svg>
+      <span>Last {pts.length} rounds to par</span>
+    </div>
   )
 }

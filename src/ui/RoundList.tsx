@@ -56,18 +56,19 @@ export function RoundList({ rounds, onDelete }: { rounds: MyRound[]; onDelete: (
   )
 }
 
-/** Start a round / Join with code, pinned above the tab bar. */
-export function RoundDock() {
+/** New round / Join with code, near the top of the home and rounds screens. */
+export function StartButtons() {
   return (
-    <div className="dock ontabs">
-      <div>
-        <button className="primary" onClick={() => go('create')}>
-          Start a round
-        </button>
-        <button className="secondary" onClick={() => go('join')}>
-          Join with code
-        </button>
-      </div>
+    <div className="startbtns">
+      <button className="primary" onClick={() => go('create')}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        New round
+      </button>
+      <button className="secondary" onClick={() => go('join')}>
+        Join with code
+      </button>
     </div>
   )
 }
