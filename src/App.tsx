@@ -11,6 +11,7 @@ import { PracticeScreen } from './ui/PracticeScreen'
 import { RoundsScreen } from './ui/RoundsScreen'
 import { CoachScreen } from './ui/CoachShare'
 import { SignInScreen } from './ui/SignInScreen'
+import { WelcomeScreen } from './ui/WelcomeScreen'
 import { nameFromSession, profileFromSession, signInOn, saveProfileToAccount, useSession } from './store/auth'
 import { saveProfile } from './store/profile'
 import { startSending } from './store/clips'
@@ -34,6 +35,7 @@ export default function App() {
   const hash = useHash()
   const [route, arg] = hash.split('/')
   const session = useSession()
+  const [started, setStarted] = useState(false)
 
   // Clips added with no signal go when it returns, whichever screen is open.
   const ready = Boolean(profile && (session || !signInOn))
@@ -54,8 +56,19 @@ export default function App() {
   if (route === 'coach' && arg) return <CoachScreen token={arg} />
   if (signInOn) {
     if (session === undefined) return <div className="screen" />
-    if (session === null) return <SignInScreen />
+    if (session === null && started) return <SignInScreen onBack={() => setStarted(false)} />
   }
+  if (!started && (signInOn ? !session : !profile))
+    return (
+      <WelcomeScreen
+        onStart={() => setStarted(true)}
+        onJoin={() => {
+          // Keep the code when the player came from an invite link.
+          if (route !== 'join') go('join')
+          setStarted(true)
+        }}
+      />
+    )
   if (!profile || route === 'profile')
     return (
       <ProfileScreen
@@ -63,7 +76,8 @@ export default function App() {
         suggestedName={nameFromSession(session)}
         onSave={(p) => {
           setProfile(p)
-          go('')
+          // A new player who came to join a round carries on to it once their name is in.
+          if (profile || route !== 'join') go('')
         }}
       />
     )

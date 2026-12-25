@@ -1,3 +1,4 @@
+import { PhotoCredit } from './Photo'
 import { useState } from 'react'
 import type { Profile } from '../store/profile'
 import { deleteAccount, saveProfileToAccount, signInOn, signOut } from '../store/auth'
@@ -97,6 +98,7 @@ export function ProfileScreen({
             {deleteErr && <p className="warn">{deleteErr}</p>}
           </div>
         )}
+        <PhotoCredit />
       </main>
     </div>
   )

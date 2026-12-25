@@ -3,7 +3,7 @@ import { isEmail, methods, sendCode, sendEmailCode, signInWith, toE164, verifyCo
 
 type Via = 'email' | 'phone'
 
-export function SignInScreen() {
+export function SignInScreen({ onBack }: { onBack: () => void }) {
   const hasEmail = methods.includes('email')
   const hasPhone = methods.includes('phone')
   const [via, setVia] = useState<Via>(hasEmail ? 'email' : 'phone')
@@ -103,6 +103,9 @@ export function SignInScreen() {
     <div className="screen">
       <div className="top" style={{ minHeight: 0 }} />
       <main className="pad" style={{ paddingLeft: 24, paddingRight: 24 }}>
+        <button className="link muted" onClick={onBack}>
+          ‹ Back
+        </button>
         <h1 className="bigtitle">Sign in</h1>
         <p className="lead">Your rounds, stats and handicap stay with you on any phone. No password to remember.</p>
 

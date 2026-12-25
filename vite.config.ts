@@ -10,13 +10,13 @@ export default defineConfig({
       includeAssets: ['icon.svg'],
       // Pages that aren't the app (like the privacy policy) must open as themselves, not as the app.
       // The swing reader is 11 MB, so it's fetched when a swing is added rather than saved on every phone.
-      workbox: { navigateFallbackDenylist: [/^\/privacy\.html$/], globIgnores: ['**/node_modules/**/*', '**/vision_wasm*'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,jpg}'], navigateFallbackDenylist: [/^\/privacy\.html$/], globIgnores: ['**/node_modules/**/*', '**/vision_wasm*'] },
       manifest: {
         name: 'Golf Scorer',
         short_name: 'Golf',
         description: 'Scores, stats and side games for your golf group',
-        theme_color: '#132A1F',
-        background_color: '#132A1F',
+        theme_color: '#DCE5DC',
+        background_color: '#DCE5DC',
         display: 'standalone',
         start_url: '/',
         icons: [

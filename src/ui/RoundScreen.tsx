@@ -1,8 +1,8 @@
-import { Fragment, useCallback, useMemo, useState } from 'react'
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
 import { go } from '../nav'
 import { courseHandicap, holePar, holeSI, playingHandicap, strokesOnHole, teeFor } from '../engine/handicap'
 import { TeeSelect } from './TeeSelect'
-import { currentWolf } from '../engine/games'
+import { currentWolf, GAME_LABELS, stablefordPoints, type GameResult } from '../engine/games'
 import { moneyTotals, roundResults, settle } from '../engine/settle'
 import { ShareCards } from './ShareCards'
 import type { ApproachBand, ApproachResult, HoleStats, Clip, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
@@ -17,6 +17,9 @@ import { ClipViewer } from './ClipViewer'
 import { Moments, SendingList } from './Moments'
 import { PlayerCard } from './PlayerCard'
 import { clipsOn } from '../store/clips'
+import { HoleDial } from './HoleDial'
+import { Podium } from './Podium'
+import { photo } from './Photo'
 
 type Tab = 'card' | 'board' | 'moments' | 'settle' | 'summary' | 'groups' | 'player'
 const TABS: [Tab, string][] = [
@@ -87,36 +90,41 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
 
   return (
     <div className="screen">
-      <div className="sticky">
-      <header className="top">
-        <button className="link" onClick={() => go('')}>
-          ‹ Home
+      <header className="rhead">
+        <button className="iconbtn" aria-label="Back to home" onClick={() => go('')}>
+          <BackIcon />
         </button>
-        <div className="title">
+        <div>
           <h1>{round.name}</h1>
-          <span className="muted small">{round.course.name}</span>
-          <button className="invite-btn" onClick={share} aria-label={`Invite players to join with code ${code}`}>
-            {copied ? 'Invite link copied' : <>+ Invite players · <span className="invite-code">{code}</span></>}
-          </button>
-          <button className="groups-btn" onClick={() => openTab('groups')}>
-            {round.players.length} players · {round.groups.length} {round.groups.length === 1 ? 'group' : 'groups'}
-            {me === round.createdBy ? (round.pairsToPick?.some((m) => !m.pair?.[0] || !m.pair?.[1]) ? ' · Pick match players' : ' · Edit') : ''} ›
-          </button>
+          <p>
+            {round.course.name}
+            {round.games.length > 0 && ` · ${[...new Set(round.games.map((g) => GAME_LABELS[g.type]))].join(', ')}`}
+          </p>
         </div>
         <span className={`sync ${pending ? 'waiting' : ''}`} title={backend.kind === 'local' ? 'Test mode' : pending ? 'Waiting for signal' : 'Synced'}>
           {backend.kind === 'local' ? 'Test' : pending ? `${pending}↑` : '●'}
         </span>
       </header>
-      <nav className="tabs">
-        {TABS.map(([t, label]) => (
-          <button key={t} className={lit === t ? 'on' : ''} onClick={() => openTab(t)}>
-            {label}
-          </button>
-        ))}
-      </nav>
+      <div className="rlinks">
+        <button className="invite-btn" onClick={share} aria-label={`Invite players to join with code ${code}`}>
+          {copied ? 'Invite link copied' : <>+ Invite · <span className="invite-code">{code}</span></>}
+        </button>
+        <button className="groups-btn" onClick={() => openTab('groups')}>
+          {round.players.length} players · {round.groups.length} {round.groups.length === 1 ? 'group' : 'groups'}
+          {me === round.createdBy ? (round.pairsToPick?.some((m) => !m.pair?.[0] || !m.pair?.[1]) ? ' · Pick match players' : ' · Edit') : ''} ›
+        </button>
       </div>
-      {tab === 'card' && <Scorecard round={round} me={me} set={set} onFinish={() => openTab('summary')} onAdd={setAdding} onOpen={openClips} />}
-      {tab === 'board' && <Board round={round} onSummary={() => openTab('summary')} onPlayer={openPlayer} onOpen={openClips} />}
+      <div className="rtabs">
+        <nav className="tabs">
+          {TABS.map(([t, label]) => (
+            <button key={t} className={lit === t ? 'on' : ''} onClick={() => openTab(t)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+      </div>
+      {tab === 'card' && <Scorecard round={round} me={me} set={set} onFinish={() => openTab('summary')} onBoard={() => openTab('board')} onAdd={setAdding} onOpen={openClips} />}
+      {tab === 'board' && <Board round={round} me={me} onSettle={() => openTab('settle')} onSummary={() => openTab('summary')} onPlayer={openPlayer} onOpen={openClips} />}
       {tab === 'moments' && <Moments round={round} me={me} set={set} onOpen={openClips} />}
       {tab === 'player' && viewing && <PlayerCard round={round} pid={viewing.pid} onBack={closePlayer} onOpen={openClips} />}
       {tab === 'summary' && <Summary round={round} me={me} onBack={() => openTab('card')} />}
@@ -144,12 +152,20 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
   )
 }
 
+const Arrow = ({ d }: { d: string }) => (
+  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+)
+const BackIcon = () => <Arrow d="M15 5l-7 7 7 7" />
+const NextIcon = () => <Arrow d="M9 5l7 7-7 7" />
+
 function Shell({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
     <div className="screen">
-      <header className="top">
-        <button className="link" onClick={() => go('')}>
-          ‹ Home
+      <header className="rhead">
+        <button className="iconbtn" aria-label="Back to home" onClick={() => go('')}>
+          <BackIcon />
         </button>
         <h1>{title}</h1>
       </header>
@@ -170,6 +186,7 @@ function Scorecard({
   me,
   set,
   onFinish,
+  onBoard,
   onAdd,
   onOpen,
 }: {
@@ -177,6 +194,7 @@ function Scorecard({
   me: string
   set: (k: string, v: unknown) => Promise<void>
   onFinish: () => void
+  onBoard: () => void
   onAdd: (at: { player: string; hole: number }) => void
   onOpen: OpenClips
 }) {
@@ -190,10 +208,12 @@ function Scorecard({
   }
   const group = round.groups.find((g) => g.id === groupId) ?? myGroup
   const [hole, setHoleState] = useState(() => firstOpenHole(round, group.players))
-  // Every hole change starts the next hole from the top of the page.
+  const sheet = useRef<HTMLElement>(null)
+  // Further down the page, a hole change starts the next hole from its heading. The ring stays put when it's in view.
   const setHole = (i: number) => {
     setHoleState(i)
-    window.scrollTo({ top: 0 })
+    const el = sheet.current
+    if (el && el.getBoundingClientRect().top < 60) el.scrollIntoView()
   }
   const h = round.course.holes[hole]
   const n = round.course.holes.length
@@ -206,6 +226,23 @@ function Scorecard({
   const wolfGame = round.games.find((g) => g.type === 'wolf' && g.players.every((p) => group.players.includes(p)))
   const scrambleTeam = round.games.find((g) => g.type === 'scramble')?.teams?.find((t) => t.join('+') === group.players.join('+'))
   const myStats: HoleStats = round.stats[me]?.[hole] ?? {}
+  // The ring shows my round. Looking at another group, it shows their first player.
+  const teamKey = scrambleTeam?.join('+')
+  const shown = byId(group.players.includes(me) ? me : (group.players[0] ?? me))
+  const line = (teamKey ? round.teamScores[teamKey] : round.scores[shown.id]) ?? []
+  const parOf = (x: Round['course']['holes'][number]) => (teamKey ? x.par_m : holePar(x, shown))
+  const dial = round.course.holes.map((x, i) => ({
+    n: x.n,
+    par: parOf(x),
+    score: line[i] ?? null,
+    done: teamKey ? line[i] != null : group.players.every((p) => round.scores[p]?.[i] != null),
+  }))
+  const played = dial.filter((d) => d.score)
+  const toPar = played.reduce((t, d) => t + d.score! - d.par, 0)
+  const strokesSoFar = played.reduce((t, d) => t + d.score!, 0)
+  const stableford = teamKey ? undefined : round.games.find((g) => g.type === 'stableford' && g.players.includes(shown.id))
+  const stablefordHcp = stableford ? (stableford.gross ? 0 : playingHandicap(round.course, shown, stableford.allowance)) : 0
+  const points = stableford && round.course.holes.reduce((t, _, i) => t + (stablefordPoints(round, shown.id, i, stablefordHcp) ?? 0), 0)
   const setStat = (patch: Partial<HoleStats>) => set(key.stat(me, hole), { ...myStats, ...patch })
 
   return (
@@ -219,112 +256,131 @@ function Scorecard({
           ))}
         </select>
       )}
-      <div className="holestrip">
-        {round.course.holes.map((x, i) => {
-          const done = group.players.every((p) => round.scores[p]?.[i] != null)
+      <HoleDial holes={dial} current={hole} onPick={setHole}>
+        {shown.id !== me && <span>{shown.name}</span>}
+        <span className="big">{played.length === 0 ? '–' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `−${-toPar}`}</span>
+        <span>{played.length === 0 ? 'No scores yet' : points != null ? `${points} points` : `${strokesSoFar} strokes`}</span>
+      </HoleDial>
+      <div className="legend">
+        <span>
+          <i style={{ background: '#3E7A4E' }} />
+          Under par
+        </span>
+        <span>
+          <i style={{ background: '#A9C3A8' }} />
+          Par
+        </span>
+        <span>
+          <i style={{ background: '#C9822B' }} />
+          Over par
+        </span>
+      </div>
+
+      <section className="holesheet" ref={sheet} aria-label={`Hole ${h.n}`}>
+        <div className="holehead">
+          <div>
+            <h2 className="holeno" style={{ margin: 0 }}>
+              Hole {h.n}
+            </h2>
+            <div className="muted">
+              Par {holePar(h, meP)} · SI {holeSI(h, meP)} · {teeFor(round.course, meP).yards[hole] || '–'} yds ({meP.tee})
+            </div>
+          </div>
+          <button className="nav" aria-label="Previous hole" disabled={hole === 0} onClick={() => setHole(hole - 1)}>
+            <BackIcon />
+          </button>
+          <button className="nav" aria-label="Next hole" disabled={hole === n - 1} onClick={() => setHole(hole + 1)}>
+            <NextIcon />
+          </button>
+        </div>
+
+        {group.players.includes(me) && (
+          <div className="scorerbar">
+            Scoring:
+            <select value={scorer ?? ''} onChange={(e) => set(key.scorer(group.id), e.target.value || null)}>
+              <option value="">Everyone scores themselves</option>
+              {group.players.map((p) => (
+                <option key={p} value={p}>
+                  {byId(p).name} scores for the group
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {wolfGame && <WolfPicker round={round} game={wolfGame} hole={hole} byId={byId} set={set} />}
+
+        {scrambleTeam ? (
+          <div className="prow-score">
+            <div>
+              <strong>Team score</strong>
+              <div className="muted small">{scrambleTeam.map((p) => byId(p).name).join(' & ')}</div>
+            </div>
+            <Stepper
+              value={round.teamScores[scrambleTeam.join('+')]?.[hole] ?? null}
+              par={h.par_m}
+              disabled={!group.players.includes(me)}
+              onChange={(v) => set(key.team(scrambleTeam.join('+'), hole), v)}
+            />
+          </div>
+        ) : null}
+
+        {group.players.map((pid) => {
+          const p = byId(pid)
+          const ph = playingHandicap(round.course, p, mainAllowance)
+          const strokes = strokesOnHole(ph, holeSI(h, p), n)
+          const v = round.scores[pid]?.[hole] ?? null
+          const clips = (round.clips ?? []).filter((c) => c.player === pid && c.hole === hole)
           return (
-            <button key={i} className={`${i === hole ? 'on' : ''} ${done ? 'done' : ''}`} onClick={() => setHole(i)}>
-              {x.n}
-            </button>
+            <div className={`prow-score ${pid === me ? 'me' : ''}`} key={pid}>
+              {clipsOn &&
+                (clips[0] ? (
+                  <button className="cam has" aria-label={`Open ${p.name}'s ${clips.length === 1 ? clips[0].kind : `${clips.length} clips`} on this hole`} onClick={() => onOpen(clips, clips[0].id, { player: pid, hole })}>
+                    <ClipThumb code={round.code} clip={clips[0]} play={24} />
+                  </button>
+                ) : (
+                  <button className="cam" aria-label={`Add a photo or video of ${p.name}`} onClick={() => onAdd({ player: pid, hole })}>
+                    <VideoIcon />
+                  </button>
+                ))}
+              <div className="who">
+                <strong>{p.name}</strong> {strokes > 0 && <span className="dots">{'●'.repeat(strokes)}</span>}
+                {strokes < 0 && <span className="dots plus">+{-strokes}</span>}
+                <div className="muted small">
+                  PH {ph}
+                  {!clipsOn && ` · ${p.tee}`}
+                  {v != null && v > 0 && ` · net ${v - strokes}`}
+                </div>
+              </div>
+              <Stepper value={v} par={holePar(h, p)} disabled={!canScore(pid)} onChange={(nv) => set(key.score(pid, hole), nv)} />
+            </div>
           )
         })}
-      </div>
-      <div className="holehead">
-        <button className="nav" disabled={hole === 0} onClick={() => setHole(hole - 1)}>
-          ‹
-        </button>
-        <div>
-          <div className="holeno">Hole {h.n}</div>
-          <div className="muted">
-            Par {holePar(h, meP)} · SI {holeSI(h, meP)} · {teeFor(round.course, meP).yards[hole] || '–'} yds ({meP.tee})
+        <SendingList round={round} />
+        {hole < 2 && <p className="muted small">Couldn't finish a hole? Tap the score again to mark P/U (picked up).</p>}
+        {scorer && scorer !== me && <p className="muted small">{byId(scorer).name} is scoring for this group. You can still log your own shots below.</p>}
+
+        {group.players.includes(me) && <QuickStats par={holePar(h, meP)} gross={round.scores[me]?.[hole]} stats={myStats} onChange={setStat} />}
+        {group.players.includes(me) && hole === 0 && (
+          <div className="statrow" style={{ marginTop: 14 }}>
+            <span>My tees</span>
+            <TeeSelect course={round.course} tee={meP.tee} gender={meP.gender} onChange={(tee, gender) => set(key.player(me), { ...meP, tee, gender })} />
           </div>
+        )}
+        {hole === 0 && <p className="muted small">Course handicap {courseHandicap(round.course, meP)} off {meP.tee}.</p>}
+        <div className="holebtns">
+          <button className="secondary" onClick={onBoard}>
+            Leaderboard
+          </button>
+          {hole < n - 1 ? (
+            <button className="primary" onClick={() => setHole(hole + 1)}>
+              Next hole
+            </button>
+          ) : (
+            <FinishButton round={round} players={group.players} onFinish={onFinish} onGoTo={setHole} />
+          )}
         </div>
-        <button className="nav" disabled={hole === n - 1} onClick={() => setHole(hole + 1)}>
-          ›
-        </button>
-      </div>
-
-      {group.players.includes(me) && (
-        <div className="scorerbar">
-          Scoring:
-          <select value={scorer ?? ''} onChange={(e) => set(key.scorer(group.id), e.target.value || null)}>
-            <option value="">Everyone scores themselves</option>
-            {group.players.map((p) => (
-              <option key={p} value={p}>
-                {byId(p).name} scores for the group
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {wolfGame && <WolfPicker round={round} game={wolfGame} hole={hole} byId={byId} set={set} />}
-
-      {scrambleTeam ? (
-        <div className="prow-score">
-          <div>
-            <strong>Team score</strong>
-            <div className="muted small">{scrambleTeam.map((p) => byId(p).name).join(' & ')}</div>
-          </div>
-          <Stepper
-            value={round.teamScores[scrambleTeam.join('+')]?.[hole] ?? null}
-            par={h.par_m}
-            disabled={!group.players.includes(me)}
-            onChange={(v) => set(key.team(scrambleTeam.join('+'), hole), v)}
-          />
-        </div>
-      ) : null}
-
-      {group.players.map((pid) => {
-        const p = byId(pid)
-        const ph = playingHandicap(round.course, p, mainAllowance)
-        const strokes = strokesOnHole(ph, holeSI(h, p), n)
-        const v = round.scores[pid]?.[hole] ?? null
-        const clips = (round.clips ?? []).filter((c) => c.player === pid && c.hole === hole)
-        return (
-          <div className={`prow-score ${pid === me ? 'me' : ''}`} key={pid}>
-            {clipsOn &&
-              (clips[0] ? (
-                <button className="cam has" aria-label={`Open ${p.name}'s ${clips.length === 1 ? clips[0].kind : `${clips.length} clips`} on this hole`} onClick={() => onOpen(clips, clips[0].id, { player: pid, hole })}>
-                  <ClipThumb code={round.code} clip={clips[0]} play={24} />
-                </button>
-              ) : (
-                <button className="cam" aria-label={`Add a photo or video of ${p.name}`} onClick={() => onAdd({ player: pid, hole })}>
-                  <VideoIcon />
-                </button>
-              ))}
-            <div className="who">
-              <strong>{p.name}</strong> {strokes > 0 && <span className="dots">{'●'.repeat(strokes)}</span>}
-              {strokes < 0 && <span className="dots plus">+{-strokes}</span>}
-              <div className="muted small">
-                PH {ph}
-                {!clipsOn && ` · ${p.tee}`}
-                {v != null && v > 0 && ` · net ${v - strokes}`}
-              </div>
-            </div>
-            <Stepper value={v} par={holePar(h, p)} disabled={!canScore(pid)} onChange={(nv) => set(key.score(pid, hole), nv)} />
-          </div>
-        )
-      })}
-      <SendingList round={round} />
-      {hole < 2 && <p className="muted small">Couldn't finish a hole? Tap the score again to mark P/U (picked up).</p>}
-      {scorer && scorer !== me && <p className="muted small">{byId(scorer).name} is scoring for this group. You can still log your own shots below.</p>}
-
-      {group.players.includes(me) && <QuickStats par={holePar(h, meP)} gross={round.scores[me]?.[hole]} stats={myStats} onChange={setStat} />}
-      {group.players.includes(me) && hole === 0 && (
-        <div className="statrow" style={{ marginTop: 14 }}>
-          <span>My tees</span>
-          <TeeSelect course={round.course} tee={meP.tee} gender={meP.gender} onChange={(tee, gender) => set(key.player(me), { ...meP, tee, gender })} />
-        </div>
-      )}
-      {hole === 0 && <p className="muted small">Course handicap {courseHandicap(round.course, meP)} off {meP.tee}.</p>}
-      {hole < n - 1 ? (
-        <button className="primary block" onClick={() => setHole(hole + 1)}>
-          Next hole ›
-        </button>
-      ) : (
-        <FinishButton round={round} players={group.players} onFinish={onFinish} onGoTo={setHole} />
-      )}
+      </section>
     </main>
   )
 }
@@ -334,11 +390,11 @@ function Stepper({ value, par, disabled, onChange }: { value: number | null; par
     return <div className={`stepper ro ${value === 0 ? 'pu' : ''}`}>{value == null ? '–' : value === 0 ? 'P/U' : value}</div>
   return (
     <div className="stepper">
-      <button onClick={() => onChange(value == null || value === 0 ? par - 1 : Math.max(1, value - 1))}>−</button>
+      <button aria-label="One less" onClick={() => onChange(value == null || value === 0 ? par - 1 : Math.max(1, value - 1))}>−</button>
       <button className={`val ${value === 0 ? 'pu' : ''} ${value != null && value > 0 ? (value < par ? 'under' : value > par ? 'over' : 'par') : ''}`} onClick={() => onChange(value == null ? par : value === 0 ? null : 0)}>
-        {value == null ? 'Par?' : value === 0 ? 'P/U' : value}
+        {value == null ? <small>Par?</small> : value === 0 ? 'P/U' : value}
       </button>
-      <button onClick={() => onChange(value == null || value === 0 ? par + 1 : Math.min(15, value + 1))}>+</button>
+      <button aria-label="One more" onClick={() => onChange(value == null || value === 0 ? par + 1 : Math.min(15, value + 1))}>+</button>
     </div>
   )
 }
@@ -489,74 +545,134 @@ function WolfPicker({
 }
 
 // ---------------- Leaderboard ----------------
-function Board({ round, onSummary, onPlayer, onOpen }: { round: Round; onSummary: () => void; onPlayer: (pid: string) => void; onOpen: OpenClips }) {
+function Board({ round, me, onSummary, onSettle, onPlayer, onOpen }: { round: Round; me: string; onSummary: () => void; onSettle: () => void; onPlayer: (pid: string) => void; onOpen: OpenClips }) {
   const results = useMemo(() => roundResults(round), [round])
+  // The main game opens with its top three as columns, once somebody has a score to rank.
+  const started = round.players.some((p) => round.scores[p.id]?.some((v) => v != null)) || Object.values(round.teamScores).some((t) => t.some((v) => v != null))
+  const main = started && results[0]?.standings.length > 1 && results[0].game.type !== 'snake' ? results[0] : null
   return (
-    <main className="pad">
+    <main className="pad" style={main ? { paddingTop: 0 } : undefined}>
+      {main && (
+        <div className="phero board" style={photo}>
+          <h2 className="podtitle">{main.title}</h2>
+          <Podium round={round} result={main} me={me} onPlayer={onPlayer} onOpen={onOpen} />
+        </div>
+      )}
       {missingScores(round, round.players.map((p) => p.id)).length === 0 && (
         <button className="secondary block" onClick={onSummary}>
           Round summary
         </button>
       )}
       {results.length === 0 && <p className="muted">No games set up for this round.</p>}
-      {results.map((res, ri) => (
-        <section className="result" key={res.game.id}>
-          <h3>{res.title}</h3>
-          {res.note && <p className="muted small">{res.note}</p>}
-          <table className="standings">
-            <tbody>
-              {res.standings.map((s, i) => {
-                const single = round.players.some((p) => p.id === s.id)
-                // Pictures go on the first game only, so they aren't repeated down the page.
-                const clips = ri === 0 ? (round.clips ?? []).filter((c) => s.id.split('+').includes(c.player)) : []
-                const text = (
-                  <>
-                    {s.label}
-                    {s.detail && <span className="muted small">{s.detail}</span>}
-                  </>
-                )
-                return (
-                  <tr key={s.id}>
-                    <td className="pos">{i + 1}</td>
-                    <td>
-                      {single ? (
-                        <button className="rowlink" aria-label={`Open ${s.label}'s scorecard`} onClick={() => onPlayer(s.id)}>
-                          {text}
-                        </button>
-                      ) : (
-                        <span className="rowlink">{text}</span>
-                      )}
-                    </td>
-                    {clips.length > 0 && (
-                      <td className="rowclip">
-                        <button className="cam has" aria-label={`Watch ${s.label}, ${clips.length} ${clips.length === 1 ? 'clip' : 'clips'}`} onClick={() => onOpen(clips, clips[0].id)}>
-                          <ClipThumb code={round.code} clip={clips[0]} play={24} />
-                          {clips.length > 1 && <span className="count">{clips.length}</span>}
-                        </button>
+      {results.map((res, ri) => {
+        const from = res === main ? 3 : 0
+        // Nothing left to list once everyone is on the podium.
+        if (from && res.standings.length <= from && !res.note) return null
+        if (res.game.type === 'skins' && res.standings.every((s) => s.value <= 6)) return <Skins key={res.game.id} result={res} onPlayer={onPlayer} />
+        return (
+          <section className="result" key={res.game.id}>
+            {!from && <h3>{res.title}</h3>}
+            {res.note && <p className="muted small">{res.note}</p>}
+            <table className="standings">
+              <tbody>
+                {res.standings.slice(from).map((s, k) => {
+                  const i = from + k
+                  const single = round.players.some((p) => p.id === s.id)
+                  // Pictures go on the first game only, so they aren't repeated down the page.
+                  const clips = ri === 0 ? (round.clips ?? []).filter((c) => s.id.split('+').includes(c.player)) : []
+                  const text = (
+                    <>
+                      {s.label}
+                      {s.detail && <span className="muted small">{s.detail}</span>}
+                    </>
+                  )
+                  return (
+                    <tr key={s.id}>
+                      <td className="pos">{i + 1}</td>
+                      <td>
+                        {single ? (
+                          <button className="rowlink" aria-label={`Open ${s.label}'s scorecard`} onClick={() => onPlayer(s.id)}>
+                            {text}
+                          </button>
+                        ) : (
+                          <span className="rowlink">{text}</span>
+                        )}
                       </td>
-                    )}
-                    <td className="val" colSpan={clips.length > 0 ? 1 : 2}>
-                      {single ? (
-                        <button className="rowlink val" tabIndex={-1} onClick={() => onPlayer(s.id)}>
-                          {s.display} <span className="go">›</span>
-                        </button>
-                      ) : (
-                        s.display
+                      {clips.length > 0 && (
+                        <td className="rowclip">
+                          <button className="cam has" aria-label={`Watch ${s.label}, ${clips.length} ${clips.length === 1 ? 'clip' : 'clips'}`} onClick={() => onOpen(clips, clips[0].id)}>
+                            <ClipThumb code={round.code} clip={clips[0]} play={24} />
+                            {clips.length > 1 && <span className="count">{clips.length}</span>}
+                          </button>
+                        </td>
                       )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </section>
-      ))}
+                      <td className="val" colSpan={clips.length > 0 ? 1 : 2}>
+                        {single ? (
+                          <button className="rowlink val" tabIndex={-1} onClick={() => onPlayer(s.id)}>
+                            {s.display} <span className="go">›</span>
+                          </button>
+                        ) : (
+                          s.display
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </section>
+        )
+      })}
+      {round.games.some((g) => g.stake > 0) && (
+        <button className="primary block" onClick={onSettle}>
+          Settle up
+        </button>
+      )}
       <section className="result">
         <h3>Scorecards (gross)</h3>
         <ScoreGrid round={round} onPlayer={onPlayer} />
         <ScoreKey />
       </section>
     </main>
+  )
+}
+
+/** Skins as a dot for each one won, with what they are worth so far. */
+function Skins({ result, onPlayer }: { result: GameResult; onPlayer: (pid: string) => void }) {
+  const most = Math.max(3, ...result.standings.map((s) => s.value))
+  return (
+    <section className="result">
+      <div className="reshead">
+        <h3>{result.title}</h3>
+        {result.game.stake > 0 && <span className="muted small">{money(result.game.stake)} each</span>}
+      </div>
+      {result.note && <p className="muted small">{result.note}</p>}
+      <div className="skins">
+        {result.standings.map((s) => {
+          const v = result.money[s.id] ?? 0
+          return (
+            <Fragment key={s.id}>
+              <button className="who" onClick={() => onPlayer(s.id)}>
+                {s.label}
+              </button>
+              <span className="pips" role="img" aria-label={`${s.value} ${s.value === 1 ? 'skin' : 'skins'}`}>
+                {Array.from({ length: most }, (_, i) => (
+                  <i key={i} className={i < s.value ? 'on' : ''} />
+                ))}
+              </span>
+              {result.game.stake > 0 ? (
+                <span className={`amt ${v > 0 ? 'gain' : v < 0 ? 'loss' : 'muted'}`}>
+                  {v > 0 ? '+' : v < 0 ? '−' : ''}
+                  {money(v)}
+                </span>
+              ) : (
+                <span className="amt">{s.display}</span>
+              )}
+            </Fragment>
+          )
+        })}
+      </div>
+    </section>
   )
 }
 
@@ -659,8 +775,8 @@ function FinishButton({ round, players, onFinish, onGoTo }: { round: Round; play
   const name = (id: string) => round.players.find((p) => p.id === id)?.name ?? id
   if (missing.length === 0)
     return (
-      <button className="primary block" onClick={onFinish}>
-        Finish round ✓
+      <button className="primary" onClick={onFinish}>
+        Finish round
       </button>
     )
   const first = Math.min(...missing.map((m) => m.holes[0]))
