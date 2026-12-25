@@ -90,6 +90,8 @@ export interface GameConfig {
   teams?: string[][]
   /** Handicap allowance, 0..1. */
   allowance: number
+  /** Allowance applied to the unrounded course handicap. Missing on rounds made before the app did this. */
+  exact?: boolean
   /** Money per point / skin / bet / stroke. 0 = no money. */
   stake: number
   gross?: boolean

@@ -18,7 +18,8 @@ export function PlayerCard({ round, pid, onBack, onOpen }: { round: Round; pid: 
   const pars = holes.map((h) => holePar(h, p))
   const thru = scores.filter((s) => s != null).length
   const stableford = round.games.find((g) => g.type === 'stableford' && g.players.includes(pid))
-  const ph = playingHandicap(round.course, p, stableford?.allowance ?? round.games.find((g) => g.type !== 'snake')?.allowance ?? 1)
+  const hcpGame = stableford ?? round.games.find((g) => g.type !== 'snake')
+  const ph = playingHandicap(round.course, p, hcpGame?.allowance ?? 1, hcpGame?.exact)
   const points = stableford && scores.map((_, i) => stablefordPoints(round, pid, i, stableford.gross ? 0 : ph))
   const total = scores.reduce<number>((s, v) => s + (v ?? 0), 0)
   const toPar = scores.reduce<number>((s, v, i) => (v ? s + v - pars[i] : s), 0)

@@ -50,12 +50,12 @@ export function HoleDial({ holes, current, onPick, children }: { holes: DialHole
             >
               <path className="hit" d={slice(82, 159, a0 - 1.6, a1 + 1.6)} fill="transparent" />
               <path d={slice(INNER, INNER + thick, a0, a1)} fill={on && d == null && h.score !== 0 ? '#17352A' : color} />
-              {on && <circle cx={C + 104 * Math.cos(mid)} cy={C + 104 * Math.sin(mid)} r={15} fill="#17352A" />}
+              {on && <circle cx={C + 104 * Math.cos(mid)} cy={C + 104 * Math.sin(mid)} r={18} fill="#17352A" />}
               <text
                 x={C + 104 * Math.cos(mid)}
-                y={C + 104 * Math.sin(mid) + 5}
+                y={C + 104 * Math.sin(mid) + 7}
                 textAnchor="middle"
-                fontSize={14}
+                fontSize={20}
                 fontWeight={on || h.done ? 600 : 400}
                 fill={on ? '#fff' : h.done ? '#17352A' : '#4C6257'}
               >

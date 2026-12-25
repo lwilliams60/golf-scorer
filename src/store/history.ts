@@ -99,8 +99,8 @@ async function loadOne(code: string, profile: Profile): Promise<MyRound | null> 
   const line = teamId ? (round.teamScores[teamId] ?? []).filter((v) => v != null) : []
   const team = teamId ? { gross: line.reduce<number>((s, v) => s + v!, 0), holes: line.length } : undefined
   const p = round.players.find((x) => x.id === pid)!
-  const allowance = round.games.find((g) => g.type === 'stableford')?.allowance ?? 1
-  const ph = playingHandicap(round.course, p, allowance)
+  const game = round.games.find((g) => g.type === 'stableford')
+  const ph = playingHandicap(round.course, p, game?.allowance ?? 1, game?.exact)
   const points = round.course.holes.reduce((s, _, i) => s + (stablefordPoints(round, pid, i, ph) ?? 0), 0)
   let money = 0
   try {

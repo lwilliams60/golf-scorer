@@ -12,6 +12,8 @@ export interface Backend {
   load(code: string): Promise<Entries | null>
   upsert(code: string, k: string, v: unknown): Promise<void>
   subscribe(code: string, cb: Listener): () => void
+  /** Add something to a shared list. If it's already there, only the player who added it can change it. */
+  addShared(code: string, k: string, v: unknown): Promise<void>
   /** Round codes a profile has played in. */
   roundsFor(profileId: string): Promise<string[]>
 }
@@ -53,6 +55,9 @@ export const localBackend: Backend = {
     e[k] = v
     writeLocal(code, e)
     channel?.postMessage({ code, k, v })
+  },
+  async addShared(code, k, v) {
+    await localBackend.upsert(code, k, v)
   },
   subscribe(code, cb) {
     if (!channel) return () => {}
@@ -142,6 +147,21 @@ export function supabaseBackend(sb: SupabaseClient): Backend {
         .upsert({ code, k, v, updated_at: new Date().toISOString() })
         .abortSignal(AbortSignal.timeout(GIVE_UP_MS))
       if (error) throw failed(error, status)
+    },
+    async addShared(code, k, v) {
+      const row = { code, k, v, updated_at: new Date().toISOString() }
+      const { error, status } = await sb.from('entries').upsert(row, { ignoreDuplicates: true }).abortSignal(AbortSignal.timeout(GIVE_UP_MS))
+      if (error) throw failed(error, status)
+      const me = (await sb.auth.getSession()).data.session?.user.id
+      if (!me) return
+      const own = await sb
+        .from('entries')
+        .update({ v, updated_at: row.updated_at })
+        .eq('code', code)
+        .eq('k', k)
+        .eq('owner', me)
+        .abortSignal(AbortSignal.timeout(GIVE_UP_MS))
+      if (own.error) throw failed(own.error, own.status)
     },
     subscribe(code, cb) {
       let ch: ReturnType<SupabaseClient['channel']> | null = null

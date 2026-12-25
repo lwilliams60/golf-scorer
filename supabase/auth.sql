@@ -108,21 +108,19 @@ create policy "signed in read" on public.entries for select to authenticated usi
   or public.is_member(code)
   or (code like 'share:%' and owner = (select auth.uid()))
 );
+-- A shared course can only be changed by the player who added it.
 create policy "signed in insert" on public.entries for insert to authenticated with check (
-  code = 'library'
-  or public.is_member(code)
-  or (code like 'share:%' and owner = (select auth.uid()))
+  public.is_member(code)
+  or ((code = 'library' or code like 'share:%') and owner = (select auth.uid()))
 );
 create policy "signed in update" on public.entries for update to authenticated
   using (
-    code = 'library'
-    or public.is_member(code)
-    or (code like 'share:%' and owner = (select auth.uid()))
+    public.is_member(code)
+    or ((code = 'library' or code like 'share:%') and owner = (select auth.uid()))
   )
   with check (
-    code = 'library'
-    or public.is_member(code)
-    or (code like 'share:%' and owner = (select auth.uid()))
+    public.is_member(code)
+    or ((code = 'library' or code like 'share:%') and owner = (select auth.uid()))
   );
 
 -- ---------- Keep existing players' rounds ----------

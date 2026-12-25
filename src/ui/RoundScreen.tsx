@@ -228,7 +228,7 @@ function Scorecard({
   const meP = byId(me)
   const scorer = group.scorer
   const canScore = (pid: string) => (scorer ? scorer === me : pid === me)
-  const mainAllowance = round.games.find((g) => g.type !== 'snake')?.allowance ?? 1
+  const mainGame = round.games.find((g) => g.type !== 'snake')
 
   const wolfGame = round.games.find((g) => g.type === 'wolf' && g.players.every((p) => group.players.includes(p)))
   const scrambleTeam = round.games.find((g) => g.type === 'scramble')?.teams?.find((t) => t.join('+') === group.players.join('+'))
@@ -250,7 +250,7 @@ function Scorecard({
   const toPar = played.reduce((t, d) => t + d.score! - d.par, 0)
   const strokesSoFar = played.reduce((t, d) => t + d.score!, 0)
   const stableford = teamKey ? undefined : round.games.find((g) => g.type === 'stableford' && g.players.includes(shown.id))
-  const stablefordHcp = stableford ? (stableford.gross ? 0 : playingHandicap(round.course, shown, stableford.allowance)) : 0
+  const stablefordHcp = stableford ? (stableford.gross ? 0 : playingHandicap(round.course, shown, stableford.allowance, stableford.exact)) : 0
   const points = stableford && round.course.holes.reduce((t, _, i) => t + (stablefordPoints(round, shown.id, i, stablefordHcp) ?? 0), 0)
   const setStat = (patch: Partial<HoleStats>) => set(key.stat(me, hole), { ...myStats, ...patch })
 
@@ -265,24 +265,26 @@ function Scorecard({
           ))}
         </select>
       )}
-      <HoleDial holes={dial} current={hole} onPick={setHole}>
-        {shown.id !== me && <span>{shown.name}</span>}
-        <span className="big">{played.length === 0 ? '–' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `−${-toPar}`}</span>
-        <span>{played.length === 0 ? 'No scores yet' : points != null ? `${points} points` : `${strokesSoFar} strokes`}</span>
-      </HoleDial>
-      <div className="legend">
-        <span>
-          <i style={{ background: '#3E7A4E' }} />
-          Under par
-        </span>
-        <span>
-          <i style={{ background: '#A9C3A8' }} />
-          Par
-        </span>
-        <span>
-          <i style={{ background: '#C9822B' }} />
-          Over par
-        </span>
+      <div className="dialrow">
+        <HoleDial holes={dial} current={hole} onPick={setHole}>
+          {shown.id !== me && <span>{shown.name}</span>}
+          <span className="big">{played.length === 0 ? '–' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `−${-toPar}`}</span>
+          <span>{played.length === 0 ? 'No scores yet' : points != null ? `${points} points` : `${strokesSoFar} strokes`}</span>
+        </HoleDial>
+        <div className="legend">
+          <span>
+            <i style={{ background: '#3E7A4E' }} />
+            Under par
+          </span>
+          <span>
+            <i style={{ background: '#A9C3A8' }} />
+            Par
+          </span>
+          <span>
+            <i style={{ background: '#C9822B' }} />
+            Over par
+          </span>
+        </div>
       </div>
 
       <section className="holesheet" ref={sheet} aria-label={`Hole ${h.n}`}>
@@ -336,7 +338,7 @@ function Scorecard({
 
         {group.players.map((pid) => {
           const p = byId(pid)
-          const ph = playingHandicap(round.course, p, mainAllowance)
+          const ph = playingHandicap(round.course, p, mainGame?.allowance ?? 1, mainGame?.exact)
           const strokes = strokesOnHole(ph, holeSI(h, p), n)
           const v = round.scores[pid]?.[hole] ?? null
           const clips = (round.clips ?? []).filter((c) => c.player === pid && c.hole === hole)

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { addToLibrary, allCourses, loadLibrary } from '../data/courses'
 import { CoursePicker, CourseReview } from './CoursePicker'
-import { DEFAULT_ALLOWANCE, GAME_LABELS } from '../engine/games'
+import { betterBallAllowance, DEFAULT_ALLOWANCE, GAME_LABELS } from '../engine/games'
 import { indexText, parseIndex } from '../engine/handicap'
 import { today } from '../today'
 import { TeeSelect } from './TeeSelect'
@@ -139,7 +139,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
     for (const t of FIELD_GAMES) {
       const o = games[t]
       if (!o.on) continue
-      const tp: GameTemplate = { type: t, allowance: Number(o.allowance) / 100, stake: Number(o.stake) || 0 }
+      const tp: GameTemplate = { type: t, allowance: Number(o.allowance) / 100, exact: true, stake: Number(o.stake) || 0 }
       if (t === 'stroke' && o.mode === 'gross') tp.gross = true
       if (t === 'snake') tp.snakeGrowth = Number(o.extra) || 0
       if (t === 'betterBall') tp.betterBallMode = o.mode === 'match' ? 'match' : 'stableford'
@@ -345,7 +345,11 @@ export function CreateRound({ profile }: { profile: Profile }) {
                   {t === 'betterBall' && (
                     <label>
                       Format
-                      <select value={o.mode} onChange={(e) => updGame(t, { mode: e.target.value as 'stableford' | 'match' })}>
+                      <select value={o.mode} onChange={(e) => {
+                          const mode = e.target.value as 'stableford' | 'match'
+                          // Each format has its own standard allowance.
+                          updGame(t, { mode, allowance: String(Math.round(betterBallAllowance(mode) * 100)) })
+                        }}>
                         <option value="stableford">Stableford</option>
                         <option value="match">Match play</option>
                       </select>

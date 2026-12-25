@@ -49,6 +49,9 @@ export const DEFAULT_ALLOWANCE: Record<GameConfig['type'], number> = {
   snake: 0,
 }
 
+/** WHS allowance for four-ball: 85% in Stableford, 90% in match play. */
+export const betterBallAllowance = (mode: 'stableford' | 'match') => (mode === 'match' ? 0.9 : DEFAULT_ALLOWANCE.betterBall)
+
 const PICKUP = Number.POSITIVE_INFINITY
 const NHOLES = (r: Round) => r.course.holes.length
 
@@ -74,7 +77,7 @@ function netScore(r: Round, pid: string, i: number, ph: number): number | null {
 
 function phFor(r: Round, g: GameConfig, pid: string): number {
   if (g.gross) return 0
-  return playingHandicap(r.course, player(r, pid), g.allowance)
+  return playingHandicap(r.course, player(r, pid), g.allowance, g.exact)
 }
 
 export function stablefordPoints(r: Round, pid: string, i: number, ph: number): number | null {

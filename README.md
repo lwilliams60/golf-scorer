@@ -40,7 +40,8 @@ players who have joined it with its code, and nobody can list other people's rou
 4. Supabase > Authentication > URL Configuration: set Site URL to the app's address and add it (plus
    `http://localhost:5173`) to Redirect URLs.
 5. Set `VITE_SIGNIN=email,google,apple` in Vercel (and `.env.local`), leaving out any you haven't set up, and redeploy.
-6. Run `supabase/auth.sql` in the SQL editor. This locks rounds to signed-in players who joined them.
+6. Run `supabase/auth.sql` in the SQL editor. This locks rounds to signed-in players who joined them, and shared courses to the player who added them.
+   Projects that ran it before December 2026 need `supabase/library.sql` once for the shared courses part.
 
 Coach links keep working without an account. Players can delete their account from Your details.
 
