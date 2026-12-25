@@ -717,12 +717,14 @@ button.pod { cursor: pointer; }
   .prow-score .cam { width: 44px; height: 44px; }
   .prow-score .stepper { gap: 2px; }
   .prow-score .stepper button { width: 44px; }
-  .prow-score .stepper button { width: 48px; height: 48px; padding: 0; border-radius: 18px; border: 0; background: var(--card-2); color: var(--ink); font-size: 1.5rem; font-weight: 400; cursor: pointer; }
 .stepper .val { width: 46px; font-size: 1.2rem; }
   .nine .smark { width: 20px; height: 20px; font-size: 12px; }
   .nine .vmark { width: 20px; }
   .nine { font-size: 13px; }
   .tabs button { font-size: 13.5px; }
+  /* Four tabs only just fit the smallest iPhones. */
+  .rtabs .tabs { gap: 0; padding: 4px; }
+  .rtabs .tabs button { font-size: 12.5px; padding: 0 2px; letter-spacing: -0.01em; }
   .rcols button:nth-last-child(5) { display: none; }
   .rcols small { font-size: 10px; }
 }

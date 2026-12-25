@@ -2,6 +2,7 @@
 // The Anthropic API key stays here on the server (ANTHROPIC_API_KEY in Vercel), never in the app.
 
 import Anthropic from '@anthropic-ai/sdk'
+import { refuse } from './_signedIn.js'
 import { PHOTO_SCHEMA, PHOTO_SYSTEM, readPhotoReply } from '../src/engine/photoRead.js'
 
 const env = (k: string) => (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env[k]
@@ -10,6 +11,8 @@ type ImageType = (typeof TYPES)[number]
 
 export async function POST(request: Request) {
   if (!env('ANTHROPIC_API_KEY')) return Response.json({ error: 'not_configured' }, { status: 503 })
+  const no = await refuse(request)
+  if (no) return no
   let body: { image?: unknown; mediaType?: unknown }
   try {
     body = await request.json()

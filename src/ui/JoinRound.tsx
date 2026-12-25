@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { go } from '../nav'
-import { backend } from '../store/backend'
-import { assemble, key, newId, write, type StoredPlayer } from '../store/round'
+import { backend, keepCopy } from '../store/backend'
+import { indexText } from '../engine/handicap'
+import { assemble, key, newId, writeMany, type StoredPlayer } from '../store/round'
 import { setMyPlayerIn, type Profile } from '../store/profile'
 import type { Round } from '../engine/types'
 
@@ -24,6 +25,8 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
       const e = await backend.load(code.trim().toUpperCase())
       const r = e ? assemble(code.trim().toUpperCase(), e) : null
       if (!r) setError('No round found with that code.')
+      // Already on this phone when they join, even if the signal drops.
+      if (e && r && backend.kind !== 'local') keepCopy(r.code, e)
       setRound(r)
     } catch {
       setError("Couldn't reach the server. Check your signal and try again.")
@@ -52,14 +55,14 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
       profileId: profile.id,
       joined: Date.now(),
     }
-    await write(round!.code, key.player(p.id), p)
+    await writeMany(round!.code, { [key.player(p.id)]: p })
     setMyPlayerIn(round!.code, p.id)
     go(`round/${round!.code}`)
   }
 
   async function pick(p: StoredPlayer) {
     const updated: StoredPlayer = { ...p, profileId: profile.id, handicapIndex: p.handicapIndex ?? profile.handicapIndex }
-    await write(round!.code, key.player(p.id), updated)
+    await writeMany(round!.code, { [key.player(p.id)]: updated })
     setMyPlayerIn(round!.code, p.id)
     go(`round/${round!.code}`)
   }
@@ -110,7 +113,7 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
             ) : (
               <>
                 <button className="primary block" disabled={busy} onClick={joinAsMe}>
-                  {busy ? 'Joining…' : `Join as ${profile.name} · hcp ${profile.handicapIndex}`}
+                  {busy ? 'Joining…' : `Join as ${profile.name} · hcp ${indexText(profile.handicapIndex)}`}
                 </button>
                 <p className="muted small">You'll be put in the next group with a space. The organiser can move you.</p>
               </>
@@ -125,7 +128,7 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
                       <li key={p.id} onClick={() => pick(p)}>
                         <strong>{p.name}</strong>
                         <span className="muted">
-                          Handicap {p.handicapIndex} · {p.tee} tees
+                          Handicap {indexText(p.handicapIndex)} · {p.tee} tees
                         </span>
                       </li>
                     ))}

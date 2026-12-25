@@ -4,8 +4,10 @@ import type { Profile } from '../store/profile'
 import { loadMyRounds, SNAPSHOT, type MyRound } from '../store/history'
 import { summarise, type Summary } from '../engine/stats'
 import { parseSimCsv, simDrills, summariseClubs, type Drill } from '../engine/sim'
+import { aiHeaders } from '../store/backend'
 import { addSession, allShots, loadSessions, removeSession } from '../store/sim'
 import { newId } from '../store/round'
+import { today } from '../today'
 import { mergeReadings, photoShots, readPhotoReply, type PhotoReading } from '../engine/photoRead'
 import { courseFacts, readCoachReply, type CoachReply, type CoachRequest } from '../engine/coachPrompt'
 import { shortDate } from './Insights'
@@ -43,7 +45,7 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
       setMsg({ text: `${r.problem ?? 'Nothing could be read from that file.'} Export the session as a CSV file and try again.`, bad: true })
       return
     }
-    addSession({ id: newId(), date: new Date().toISOString().slice(0, 10), source: r.source, fileName: f.name, shots: r.shots })
+    addSession({ id: newId(), date: today(), source: r.source, fileName: f.name, shots: r.shots })
     setSessions(loadSessions())
     const n = new Set(r.shots.map((s) => s.club)).size
     setMsg({
@@ -63,7 +65,7 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
       list.map(async (f, i) => {
         try {
           const image = await shrinkImage(f)
-          const r = await fetch('/api/sim-photo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image, mediaType: 'image/jpeg' }) })
+          const r = await fetch('/api/sim-photo', { method: 'POST', headers: await aiHeaders(), body: JSON.stringify({ image, mediaType: 'image/jpeg' }) })
           const j = await r.json().catch(() => null)
           const out = r.ok ? readPhotoReply(j) : null
           if (!out) {
@@ -94,6 +96,8 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
       text:
         lastError === 'not_configured'
           ? "Reading photos isn't switched on yet. You can still import a CSV file."
+          : lastError === 'sign_in'
+            ? 'Sign in again to read photos.'
           : lastError === 'too_large'
             ? 'That photo is too big. Try a screenshot or a smaller photo.'
             : lastError === 'open'
@@ -109,7 +113,7 @@ export function PracticeScreen({ profile }: { profile: Profile }) {
       setMsg({ text: "None of those clubs were recognised. Check the club names, for example '7 Iron' or 'PW'.", bad: true })
       return
     }
-    addSession({ id: newId(), date: new Date().toISOString().slice(0, 10), source: 'Photo', fileName: 'photo', shots })
+    addSession({ id: newId(), date: today(), source: 'Photo', fileName: 'photo', shots })
     setSessions(loadSessions())
     setReading(null)
     const avg = p.rows.some((r) => r.average)
@@ -365,7 +369,7 @@ function AiCoach({ req }: { req: CoachRequest }) {
     setBusy(true)
     setErr('')
     try {
-      const r = await fetch('/api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: sig })
+      const r = await fetch('/api/coach', { method: 'POST', headers: await aiHeaders(), body: sig })
       const j = await r.json().catch(() => null)
       const out = r.ok ? readCoachReply(j) : null
       if (out) {
@@ -381,6 +385,8 @@ function AiCoach({ req }: { req: CoachRequest }) {
             ? "The AI coach isn't switched on yet. Your other drills still work."
             : j?.error === 'busy'
               ? 'The coach is busy. Try again in a minute.'
+              : j?.error === 'sign_in'
+                ? 'Sign in again to use the AI coach.'
               : "Couldn't reach the coach. Check your signal and try again.",
         )
     } catch {

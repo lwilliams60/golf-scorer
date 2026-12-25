@@ -10,6 +10,7 @@ export function RoundList({ rounds, onDelete }: { rounds: MyRound[]; onDelete: (
   return (
     <>
       {rounds.map((m) => {
+        const holes = m.team?.holes ?? m.facts.holesPlayed
         const row = (
           <>
             <span>
@@ -21,12 +22,12 @@ export function RoundList({ rounds, onDelete }: { rounds: MyRound[]; onDelete: (
             </span>
             <span>
               <strong style={{ fontSize: 17 }}>
-                {m.facts.gross}
-                {m.facts.holesPlayed < 18 ? ` (${m.facts.holesPlayed})` : ''}
+                {holes === 0 ? 'Not started' : (m.team?.gross ?? m.facts.gross)}
+                {holes > 0 && holes < m.round.course.holes.length ? ` (${holes})` : ''}
               </strong>
               <span className={`small ${m.money > 0.001 ? 'good' : m.money < -0.001 ? 'bad' : 'muted'}`}>
-                {m.points} pts
-                {Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
+                {holes === 0 ? '' : m.team ? 'Team score' : `${m.points} pts`}
+                {holes > 0 && Math.abs(m.money) > 0.001 ? ` · ${m.money > 0 ? 'won' : 'lost'} ${money(m.money)}` : ''}
               </span>
             </span>
           </>

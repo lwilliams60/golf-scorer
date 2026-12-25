@@ -1,6 +1,9 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 export type Entries = Record<string, unknown>
+/** The server turned a write down, as opposed to not being reachable. Sending it again won't help on its own. */
+export class Refused extends Error {}
+
 export type Listener = (k: string, v: unknown) => void
 
 /** Where rounds are stored and synced. Every piece of a round is one key/value "entry". */
@@ -31,6 +34,11 @@ function writeLocal(code: string, e: Entries) {
   } catch {
     /* storage full or blocked */
   }
+}
+
+/** Keep a copy of a round on this phone, so it opens with no signal. Nothing is sent. */
+export function keepCopy(code: string, e: Entries) {
+  writeLocal(code, { ...readLocal(code), ...e })
 }
 
 const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('golf-sync') : null
@@ -71,7 +79,17 @@ export const localBackend: Backend = {
 /** Round codes are what the app's 6-character codes look like; 'library' and 'share:…' are shared areas, not rounds. */
 const isRoundCode = (code: string) => /^[A-Z0-9]{4,12}$/.test(code)
 
-function supabaseBackend(sb: SupabaseClient): Backend {
+/** Weak signal can leave a request hanging. Give up after this long so the next try can go. */
+const GIVE_UP_MS = 15_000
+/** Supabase returns at most this many rows at a time. A 32-player round with stats has more. */
+export const PAGE = 1000
+
+function failed(error: { message: string }, status: number): Error {
+  // 401 is an expired sign-in, which renews itself. 408 and 429 mean try later.
+  return status >= 400 && status < 500 && ![401, 408, 429].includes(status) ? new Refused(error.message) : new Error(error.message)
+}
+
+export function supabaseBackend(sb: SupabaseClient): Backend {
   // With accounts switched on (supabase/auth.sql), a signed-in player can only see rounds they have joined.
   // Knowing the code is what lets you join, so join before the first read or write of a round.
   const joined = new Map<string, Promise<void>>()
@@ -82,9 +100,9 @@ function supabaseBackend(sb: SupabaseClient): Backend {
       p = (async () => {
         const { data } = await sb.auth.getSession()
         if (!data.session) return
-        const { error } = await sb.rpc('join_round', { p_code: code })
+        const { error, status } = await sb.rpc('join_round', { p_code: code }).abortSignal(AbortSignal.timeout(GIVE_UP_MS))
         // Before auth.sql has been run the function doesn't exist; rounds are open then anyway.
-        if (error && error.code !== 'PGRST202') throw error
+        if (error && error.code !== 'PGRST202') throw failed(error, status)
       })()
       p.catch(() => joined.delete(code))
       joined.set(code, p)
@@ -99,15 +117,31 @@ function supabaseBackend(sb: SupabaseClient): Backend {
     kind: 'supabase',
     async load(code) {
       await ensureJoined(code)
-      const { data, error } = await sb.from('entries').select('k,v').eq('code', code)
-      if (error) throw error
-      if (!data || data.length === 0) return null
-      return Object.fromEntries(data.map((r) => [r.k, r.v]))
+      const out: Entries = {}
+      let after = ''
+      for (;;) {
+        const { data, error } = await sb
+          .from('entries')
+          .select('k,v')
+          .eq('code', code)
+          .gt('k', after)
+          .order('k')
+          .limit(PAGE)
+          .abortSignal(AbortSignal.timeout(GIVE_UP_MS))
+        if (error) throw error
+        for (const r of data) out[r.k] = r.v
+        if (data.length < PAGE) break
+        after = data[data.length - 1].k
+      }
+      return Object.keys(out).length ? out : null
     },
     async upsert(code, k, v) {
       await ensureJoined(code)
-      const { error } = await sb.from('entries').upsert({ code, k, v, updated_at: new Date().toISOString() })
-      if (error) throw error
+      const { error, status } = await sb
+        .from('entries')
+        .upsert({ code, k, v, updated_at: new Date().toISOString() })
+        .abortSignal(AbortSignal.timeout(GIVE_UP_MS))
+      if (error) throw failed(error, status)
     },
     subscribe(code, cb) {
       let ch: ReturnType<SupabaseClient['channel']> | null = null
@@ -147,3 +181,9 @@ export const sb: SupabaseClient | null = url && key ? createClient(url, key, { a
 export const backend: Backend = sb ? supabaseBackend(sb) : localBackend
 /** Address and key for calling Supabase Storage directly. */
 export const storageUrl = (path: string) => ({ url: `${url}/storage/v1/${path}`, apikey: key ?? '' })
+
+/** Headers for the app's own AI functions, which only answer signed-in players once accounts are on. */
+export async function aiHeaders(): Promise<Record<string, string>> {
+  const token = sb ? (await sb.auth.getSession()).data.session?.access_token : undefined
+  return { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }
+}

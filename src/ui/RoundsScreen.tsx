@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Profile } from '../store/profile'
-import { deleteMyRound, isUnfinished, loadMyRounds, type MyRound } from '../store/history'
+import { deleteMyRound, isUnfinished, loadAllRounds, type MyRound } from '../store/history'
 import { RoundList, StartButtons } from './RoundList'
 import { TabBar } from './TabBar'
 
 export function RoundsScreen({ profile }: { profile: Profile }) {
   const [mine, setMine] = useState<MyRound[] | null>(null)
   useEffect(() => {
-    loadMyRounds(profile)
+    loadAllRounds(profile)
       .then(setMine)
       .catch(() => setMine([]))
   }, [profile])

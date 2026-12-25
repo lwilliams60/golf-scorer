@@ -15,6 +15,7 @@ import { WelcomeScreen } from './ui/WelcomeScreen'
 import { nameFromSession, profileFromSession, signInOn, saveProfileToAccount, useSession } from './store/auth'
 import { saveProfile } from './store/profile'
 import { startSending } from './store/clips'
+import { claimPhone } from './store/phone'
 
 function useHash() {
   const [hash, setHash] = useState(() => window.location.hash.slice(1))
@@ -44,13 +45,16 @@ export default function App() {
   // Signed in on a new phone: pick up name and handicap from the account.
   useEffect(() => {
     if (!session) return
+    // Someone else used this phone last: their name, handicap and rounds mustn't carry over to this account.
+    const switched = claimPhone(session.user.id)
+    const local = switched ? loadProfile() : profile
     const p = profileFromSession(session)
     // First sign-in on a phone that already has a profile: keep its id so earlier rounds stay linked.
-    if (!p && profile) saveProfileToAccount(profile).catch(() => {})
-    if (p && (!profile || profile.id !== p.id || profile.name !== p.name || profile.handicapIndex !== p.handicapIndex)) {
+    if (!p && local) saveProfileToAccount(local).catch(() => {})
+    if (p && (!local || local.id !== p.id || local.name !== p.name || local.handicapIndex !== p.handicapIndex)) {
       saveProfile(p)
       setProfile(p)
-    }
+    } else if (switched) setProfile(local)
   }, [session, profile])
 
   if (route === 'coach' && arg) return <CoachScreen token={arg} />

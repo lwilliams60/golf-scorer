@@ -2,28 +2,15 @@
 // The Anthropic API key stays here on the server (ANTHROPIC_API_KEY in Vercel), never in the app.
 
 import Anthropic from '@anthropic-ai/sdk'
+import { refuse } from './_signedIn.js'
 import { readSwingReply, readSwingRequest, SWING_SCHEMA, SWING_SYSTEM, swingPictures, swingUserText } from '../src/engine/swingPrompt.js'
 
 const env = (k: string) => (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env[k]
 
-/** A review costs far more than a practice plan, so once accounts are on only signed-in players can ask for one. */
-async function allowed(request: Request): Promise<boolean> {
-  const url = env('VITE_SUPABASE_URL')
-  const apikey = env('VITE_SUPABASE_ANON_KEY')
-  if (!url || !apikey || !(env('VITE_SIGNIN') || env('VITE_PHONE_SIGNIN'))) return true
-  const authorization = request.headers.get('authorization')
-  if (!authorization) return false
-  const r = await fetch(`${url}/auth/v1/user`, { headers: { authorization, apikey } })
-  return r.ok
-}
-
 export async function POST(request: Request) {
   if (!env('ANTHROPIC_API_KEY')) return Response.json({ error: 'not_configured' }, { status: 503 })
-  try {
-    if (!(await allowed(request))) return Response.json({ error: 'sign_in' }, { status: 401 })
-  } catch {
-    return Response.json({ error: 'busy' }, { status: 503 })
-  }
+  const no = await refuse(request)
+  if (no) return no
   const raw = await request.text()
   // Vercel refuses bodies over about 4.5 MB anyway. The app shrinks the stills to fit.
   if (raw.length > 4_300_000) return Response.json({ error: 'too_large' }, { status: 413 })

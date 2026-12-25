@@ -6,6 +6,7 @@ import { stablefordPoints } from '../engine/games'
 import { moneyTotals, roundResults } from '../engine/settle'
 import { roundFacts, type RoundFacts } from '../engine/stats'
 import { GAME_LABELS } from '../engine/games'
+import { missingScores, teamsOnly } from '../engine/finish'
 import type { Round } from '../engine/types'
 
 /** How many recent rounds the home snapshot and the stats page use by default. */
@@ -18,12 +19,16 @@ export interface MyRound {
   points: number
   money: number
   games: string
+  /** Scramble-only rounds have a team score instead of the player's own. */
+  team?: { gross: number; holes: number }
 }
 
 const hiddenKey = (profileId: string) => `hidden|${profileId}`
 
 /** True while some holes of the round still have no score for this player. */
-export const isUnfinished = (m: MyRound) => m.facts.holesPlayed < m.round.course.holes.length
+export const isUnfinished = (m: MyRound) => (m.team ? missingScores(m.round, [m.pid]).length > 0 : m.facts.holesPlayed < m.round.course.holes.length)
+/** Has scores of the player's own, so it counts towards their stats. */
+export const hasStats = (m: MyRound) => m.facts.holesPlayed > 0
 
 /**
  * Delete a round from this player's rounds and stats. Other players in the round keep their copy,
@@ -54,21 +59,31 @@ function within<T>(p: Promise<T>, fallback: T, ms = SERVER_WAIT_MS): Promise<T> 
   })
 }
 
-/** Every round this player has been in, newest first, from this phone and the server. */
-export async function loadMyRounds(profile: Profile): Promise<MyRound[]> {
+/** Rounds asked for at the same time. One by one is slow once there's a season of them. */
+const AT_ONCE = 6
+
+/** Rounds with scores of this player's own, for stats. Newest first. */
+export const loadMyRounds = async (profile: Profile) => (await loadAllRounds(profile)).filter(hasStats)
+
+/** Every round this player has been in, started or not, newest first, from this phone and the server. */
+export async function loadAllRounds(profile: Profile): Promise<MyRound[]> {
   let codes = recentRounds().map((r) => r.code)
   codes = [...new Set([...codes, ...(await within(backend.roundsFor(profile.id), [] as string[]))])]
   const out: MyRound[] = []
-  for (const code of codes) {
-    try {
-      const m = await loadOne(code, profile)
-      if (m) out.push(m)
-    } catch (err) {
-      // One damaged or half-written round must not stop the rest from showing.
-      console.warn(`Skipped round ${code}`, err)
+  const next = codes.values()
+  const worker = async () => {
+    for (const code of next) {
+      try {
+        const m = await loadOne(code, profile)
+        if (m) out.push(m)
+      } catch (err) {
+        // One damaged or half-written round must not stop the rest from showing.
+        console.warn(`Skipped round ${code}`, err)
+      }
     }
   }
-  return out.sort((a, b) => (b.round.date ?? '').localeCompare(a.round.date ?? ''))
+  await Promise.all(Array.from({ length: AT_ONCE }, worker))
+  return out.sort((a, b) => (b.round.date ?? '').localeCompare(a.round.date ?? '') || codes.indexOf(a.round.code) - codes.indexOf(b.round.code))
 }
 
 async function loadOne(code: string, profile: Profile): Promise<MyRound | null> {
@@ -80,7 +95,9 @@ async function loadOne(code: string, profile: Profile): Promise<MyRound | null> 
   const pid = (round.players as StoredPlayer[]).find((p) => p.profileId === profile.id)?.id ?? myPlayerIn(code)
   if (!pid || !round.players.some((p) => p.id === pid)) return null
   const facts = roundFacts(round, pid)
-  if (facts.holesPlayed === 0) return null
+  const teamId = teamsOnly(round)?.find((t) => t.includes(pid))?.join('+')
+  const line = teamId ? (round.teamScores[teamId] ?? []).filter((v) => v != null) : []
+  const team = teamId ? { gross: line.reduce<number>((s, v) => s + v!, 0), holes: line.length } : undefined
   const p = round.players.find((x) => x.id === pid)!
   const allowance = round.games.find((g) => g.type === 'stableford')?.allowance ?? 1
   const ph = playingHandicap(round.course, p, allowance)
@@ -92,5 +109,5 @@ async function loadOne(code: string, profile: Profile): Promise<MyRound | null> 
     /* incomplete game setup */
   }
   const games = [...new Set(round.games.map((g) => GAME_LABELS[g.type]))].join(', ')
-  return { round, pid, facts, points, money, games }
+  return { round, pid, facts, points, money, games, ...(team ? { team } : {}) }
 }

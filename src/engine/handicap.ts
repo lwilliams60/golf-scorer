@@ -58,3 +58,15 @@ export function teeLabel(tee: Tee, gender: Gender = 'm'): string {
   const total = tee.total || tee.yards.reduce((a, b) => a + (b || 0), 0)
   return [tee.name, r?.par ? `Par ${r.par}` : '', total ? `${total.toLocaleString('en-GB')} yds` : ''].filter(Boolean).join(' · ')
 }
+
+/** Reads a typed Handicap Index. Golfers write a better-than-scratch handicap as "+2", which is stored as -2. Null if it isn't one. */
+export function parseIndex(raw: string): number | null {
+  const m = /^([+-]?)(\d{1,2}(?:[.,]\d+)?)$/.exec(raw.trim())
+  if (!m) return null
+  const n = Number(m[2].replace(',', '.'))
+  if (m[1]) return n <= 10 ? 0 - n : null
+  return n <= 54 ? n : null
+}
+
+/** A Handicap Index the way golfers write it: -2 is "+2". */
+export const indexText = (index: number) => (index < 0 ? `+${-index}` : String(index))
