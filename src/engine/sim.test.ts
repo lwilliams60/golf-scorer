@@ -73,4 +73,12 @@ describe('simDrills', () => {
     expect(ladder.why).toMatch(/miss short from 125–150 yds/)
     expect(ladder.why).toMatch(/7 iron carries 148/)
   })
+  it('gives a swing-length drill for misses inside 100 yards', () => {
+    const s = summarise([])
+    s.rounds = 3
+    s.approachByBand = s.approachByBand.map((b) => (b.band === '50-75' ? { ...b, shots: 5, greens: 1, topMiss: 'short', topMissShare: 0.75 } : b))
+    const d = simDrills(summariseClubs(parseSimCsv(trackman).shots), s)
+    expect(d.find((x) => x.title.includes('clock drill'))!.why).toBe('On the course you mostly miss short from 50–75 yds, hitting 1 of 5 greens.')
+    expect(d.some((x) => x.title.includes('carry ladder'))).toBe(false)
+  })
 })

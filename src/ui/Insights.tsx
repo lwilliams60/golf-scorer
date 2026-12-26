@@ -1,5 +1,5 @@
 import type { Focus, RoundFacts, Summary } from '../engine/stats'
-import { APPROACH_BANDS, PUTT_BANDS } from '../engine/stats'
+import { approachBandLabel, PUTT_BANDS } from '../engine/stats'
 import { BENCHMARK_SOURCE, benchmarkFor, hcpLabel } from '../data/benchmarks'
 
 const pct = (x: number | null) => (x == null ? '–' : `${Math.round(x * 100)}%`)
@@ -264,7 +264,7 @@ export function StatSections({ s, rounds, stableford, index }: { s: Summary; rou
             .map(
               (b) =>
                 [
-                  `From ${APPROACH_BANDS.find((x) => x.id === b.band)!.label.replace('Under', 'under')} yds`,
+                  `From ${approachBandLabel(b.band)}`,
                   `${Math.round((b.greens / b.shots) * 100)}% greens`,
                   `${b.shots} shot${b.shots > 1 ? 's' : ''}${b.topMiss && b.greens < b.shots ? ` · misses mostly ${b.topMiss === 'bunker' ? 'in bunkers' : b.topMiss}` : ''}`,
                   b.greens / b.shots < 0.3 && b.shots >= 3 ? 'bad' : '',

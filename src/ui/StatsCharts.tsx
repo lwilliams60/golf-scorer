@@ -181,20 +181,29 @@ export function GreenGraphic({ v }: { v: StatsView }) {
 export function DistanceBars({ s, typical }: { s: Summary; typical: number }) {
   const bands = APPROACH_BANDS.map((b) => {
     const x = s.approachByBand.find((y) => y.band === b.id)
-    return { label: b.label.replace('Under 100', '<100'), shots: x?.shots ?? 0, rate: x && x.shots ? x.greens / x.shots : null }
+    return { label: b.label.replace('Under 50', '<50'), shots: x?.shots ?? 0, rate: x && x.shots ? x.greens / x.shots : null }
   })
-  if (!bands.some((b) => b.shots)) return <p className="muted small">Tap a distance when you log an approach and you'll see greens hit from each yardage here.</p>
+  const old = s.approachByBand.find((y) => y.band === 'u100')
+  const oldNote = old && old.shots > 0 && (
+    <p className="muted small">
+      Earlier shots logged as under 100 yards: {old.greens} of {old.shots} found the green.
+    </p>
+  )
+  if (!bands.some((b) => b.shots)) return oldNote || <p className="muted small">Tap a distance when you log an approach and you'll see greens hit from each yardage here.</p>
   return (
-    <div className="dbars">
-      {bands.map((b) => (
-        <div className="dbar" key={b.label}>
-          <span className="dv">{b.rate == null ? '–' : `${Math.round(b.rate * 100)}%`}</span>
-          <div className="dtrack">{b.rate != null && <i className={b.rate >= typical ? 'hi' : 'lo'} style={{ height: `${Math.max(4, b.rate * 100)}%` }} />}</div>
-          <span className="dl">{b.label}</span>
-          <span className="dn">{b.shots ? `${b.shots} shot${b.shots > 1 ? 's' : ''}` : ''}</span>
-        </div>
-      ))}
-    </div>
+    <>
+      <div className="dbars">
+        {bands.map((b) => (
+          <div className="dbar" key={b.label}>
+            <span className="dv">{b.rate == null ? '–' : `${Math.round(b.rate * 100)}%`}</span>
+            <div className="dtrack">{b.rate != null && <i className={b.rate >= typical ? 'hi' : 'lo'} style={{ height: `${Math.max(4, b.rate * 100)}%` }} />}</div>
+            <span className="dl">{b.label}</span>
+            <span className="dn">{b.shots ? `${b.shots} shot${b.shots > 1 ? 's' : ''}` : ''}</span>
+          </div>
+        ))}
+      </div>
+      {oldNote}
+    </>
   )
 }
 

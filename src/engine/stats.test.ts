@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { focusAreas, holeFacts, summarise, type RoundFacts } from './stats'
+import { APPROACH_BANDS, approachBandLabel, focusAreas, holeFacts, summarise, type RoundFacts } from './stats'
 
 const rf = (holes: ReturnType<typeof holeFacts>[]): RoundFacts => ({
   code: 'X', name: 'R', date: '2026-11-28', course: 'C',
@@ -73,6 +73,24 @@ describe('summary and focus', () => {
     // around: (0.31-0.1)*9 = 1.9, tee: (0.49-0.3)*14*0.25 = 0.67; approach and putting are ahead of a 10
     expect(f.map((x) => x.area)).toEqual(['around', 'tee'])
     expect(f[0].body).toMatch(/^About 1\.9 shots a round behind a typical 10 hcp \(up and downs 10% v 31%\)/)
+  })
+  it('splits shots inside 100 yards and keeps ones logged before the split', () => {
+    const a = summarise([
+      rf([
+        holeFacts(4, 4, { approach: 'green', approachDist: 'u50', putts: 2 }),
+        holeFacts(4, 5, { approach: 'short', approachDist: '50-75', putts: 2 }),
+        holeFacts(4, 4, { approach: 'green', approachDist: '75-100', putts: 2 }),
+        holeFacts(4, 5, { approach: 'long', approachDist: 'u100', putts: 2 }),
+      ]),
+    ])
+    expect(a.approachByBand.filter((b) => b.shots).map((b) => [b.band, b.shots, b.greens])).toEqual([
+      ['u100', 1, 0],
+      ['u50', 1, 1],
+      ['50-75', 1, 0],
+      ['75-100', 1, 1],
+    ])
+    expect(approachBandLabel('u100')).toBe('under 100 yds')
+    expect(APPROACH_BANDS.map((b) => b.id)).not.toContain('u100')
   })
   it('breaks approaches down by distance and names the weakest one', () => {
     const app = [

@@ -3,7 +3,7 @@
  * and turning the numbers plus on-course stats into long game and approach drills.
  */
 import type { Summary } from './stats'
-import { APPROACH_BANDS } from './stats.js'
+import { approachBandLabel } from './stats.js'
 import type { ApproachBand } from './types'
 
 export interface SimShot {
@@ -318,8 +318,7 @@ export interface Drill {
   weight: number
 }
 
-const BAND_MID: Record<ApproachBand, number> = { u100: 90, '100-125': 112, '125-150': 137, '150-175': 162, '175-200': 187, '200+': 210 }
-const bandLabel = (b: ApproachBand) => APPROACH_BANDS.find((x) => x.id === b)!.label.toLowerCase()
+const BAND_MID: Record<ApproachBand, number> = { u100: 90, u50: 40, '50-75': 62, '75-100': 87, '100-125': 112, '125-150': 137, '150-175': 162, '175-200': 187, '200+': 210 }
 const yd = (n: number) => `${Math.abs(n)} yd${Math.abs(n) === 1 ? '' : 's'}`
 const lr = (n: number) => (n < 0 ? `${yd(n)} left` : `${yd(n)} right`)
 
@@ -424,10 +423,25 @@ export function simDrills(clubs: ClubSummary[], s: Summary | null): Drill[] {
       return missed >= 4 && course.approachMiss[k] / missed >= 0.4
     })
     const dir = worst?.topMiss ?? overall
-    if (dir === 'short' || dir === 'long') {
+    if (worst && BAND_MID[worst.band] < 100) {
+      // Inside 100 yards it's about swing length, not picking another club.
+      const target = BAND_MID[worst.band]
+      out.push({
+        area: 'approach',
+        title: 'Own your wedge distances: clock drill',
+        why: `On the course you mostly miss ${dir} from ${approachBandLabel(worst.band)}, hitting ${worst.greens} of ${worst.shots} greens.`,
+        how: [
+          'Take one wedge and make three swings: hands to hip height, to chest height, then full.',
+          'Hit 5 balls with each and write down how far they carry.',
+          `Pick a target ${target} yds away and choose the swing that carries closest to it. Hit 10.`,
+          'Score a point for each ball that carries within 5 yds. Get to 6 out of 10, then repeat with your other wedges.',
+        ],
+        weight: 12,
+      })
+    } else if (dir === 'short' || dir === 'long') {
       const target = worst ? BAND_MID[worst.band] : 150
       const c = clubFor(clubs, target)
-      const where = worst ? `from ${bandLabel(worst.band)} yds` : 'on approach shots'
+      const where = worst ? `from ${approachBandLabel(worst.band)}` : 'on approach shots'
       out.push({
         area: 'approach',
         title: dir === 'short' ? 'Club by carry, not total: carry ladder' : 'Stop flying the green: carry ladder',
@@ -448,7 +462,7 @@ export function simDrills(clubs: ClubSummary[], s: Summary | null): Drill[] {
       out.push({
         area: 'approach',
         title: 'Start-line drill',
-        why: `${lrBand ? `On the course you mostly miss ${side} from ${bandLabel(lrBand.band)} yds.` : ''}${Number.isFinite(ironBias) && Math.abs(ironBias) >= 3 ? ` On the simulator your irons finish ${lr(Math.round(ironBias))} on average.` : ''}`.trim(),
+        why: `${lrBand ? `On the course you mostly miss ${side} from ${approachBandLabel(lrBand.band)}.` : ''}${Number.isFinite(ironBias) && Math.abs(ironBias) >= 3 ? ` On the simulator your irons finish ${lr(Math.round(ironBias))} on average.` : ''}`.trim(),
         how: [
           'Push an alignment stick into the ground about 3 yds in front of you, a little to the side of your target line.',
           'Hit 7 irons that start on the correct side of the stick and finish at the target.',

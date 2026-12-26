@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { test, type Pair } from './phone'
 
 const APP = 'http://localhost:4301/'
@@ -23,6 +23,10 @@ async function newRound(pair: Pair) {
     await p.goto(`${APP}#create`)
     await p.getByLabel('Search courses').fill('newb')
     await p.locator('.rrow').first().click()
+    // A higher handicap, so the scorecard shows a dot for a shot received.
+    await p.getByText('+ Add player').click()
+    await p.getByLabel('Name', { exact: true }).last().fill('Grace')
+    await p.getByPlaceholder('14.2').last().fill('25')
     await p.getByRole('button', { name: 'Create round' }).click()
     await p.locator('.dial').waitFor()
   })
@@ -74,6 +78,17 @@ test('main screens', async ({ pair }) => {
 test('round', async ({ pair }) => {
   await newRound(pair)
   await pair.check('Scorecard')
+  // The key for the dots goes away for good, and comes back when a dot is tapped.
+  await pair.both(async (p) => {
+    const line = p.getByText('Each dot is a handicap shot on this hole')
+    await p.getByRole('button', { name: 'Got it' }).click()
+    await expect(line).toBeHidden()
+    await p.reload()
+    await p.locator('.dotbtn').first().waitFor()
+    await expect(line).toBeHidden()
+    await p.locator('.dotbtn').first().click()
+    await expect(line).toBeVisible()
+  })
   for (const name of ['Leaderboard', 'Moments', 'Settle up']) {
     await tab(pair, name)
     await pair.check(name)
@@ -85,9 +100,15 @@ test('round', async ({ pair }) => {
 test('stats and the finished round', async ({ pair }) => {
   await newRound(pair)
   await pair.both(async (p) => {
+    await p.locator('.scorerbar select').selectOption({ index: 1 })
     for (let hole = 1; hole <= 18; hole++) {
       await p.getByRole('heading', { name: `Hole ${hole}`, exact: true }).waitFor()
       await p.locator('.prow-score .val').first().click()
+      await p.locator('.prow-score .val').last().click()
+      if (hole <= 2) {
+        await p.getByRole('button', { name: hole === 1 ? 'Under 50' : '75–100', exact: true }).click()
+        await p.getByRole('button', { name: 'Green', exact: true }).click()
+      }
       if (hole < 18) await p.getByRole('button', { name: 'Next hole' }).last().click()
     }
   })
