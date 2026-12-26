@@ -131,7 +131,37 @@ test('foursomes from the 10th', async ({ pair }) => {
 })
 
 test('teams and singles', async ({ pair }) => {
-  await start(pair, /^Singles/, 5)
+  await start(pair, /^Singles/, 4)
+  await pair.both(async (p) => {
+    // The iPhone keypad has only numbers, so the + is a button.
+    await p.getByLabel("Player's name").fill('Harry')
+    const box = p.locator('.hcpin input')
+    await box.click()
+    await p.locator('.hcpin button').click()
+    await expect(box).toBeFocused()
+    await box.pressSequentially('2.1')
+  })
+  await pair.check('Plus handicap')
+  await pair.both(async (p) => {
+    await p.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(p.locator('.tplayers li').last()).toHaveText('Harry+2.1')
+    // The keypad pushes the page up on an iPhone. The tabs move down by as much, clear of the clock.
+    await p.setViewportSize({ width: p.viewportSize()!.width, height: 420 })
+    await p.mouse.wheel(0, 300)
+    const top = () => p.locator('.rtabs').evaluate((e) => e.getBoundingClientRect().top)
+    await expect.poll(() => p.evaluate(() => scrollY)).toBeGreaterThan(200)
+    const before = await top()
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport!, 'offsetTop', { value: 34, configurable: true })
+      visualViewport!.dispatchEvent(new Event('scroll'))
+    })
+    expect((await top()) - before).toBe(34)
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport!, 'offsetTop', { value: 0, configurable: true })
+      visualViewport!.dispatchEvent(new Event('scroll'))
+    })
+    await p.setViewportSize(pair.size)
+  })
   await pair.both(async (p) => {
     await p.getByRole('button', { name: 'Scores' }).click()
     await p.getByRole('button', { name: 'Add the first round' }).click()

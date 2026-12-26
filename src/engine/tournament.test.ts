@@ -60,6 +60,30 @@ describe('cup', () => {
     }
     expect([shots('foursomes'), shots('greensomes'), shots('scramble')]).toEqual(['15', '14', '7'])
   })
+  it('scores a plus handicap in every kind of game', () => {
+    // An index of 0.9 is a course handicap of +2 here, so 12.9 gets 12 shots from it.
+    const [plus, ten] = [mk('a1', 0, 0.9), mk('b1', 1, 12.9)]
+    const par = { a1: card(), b1: card() }
+    const total = (scoring: 'stableford' | 'stroke') => {
+      const s: TournamentSetup = { name: '', kind: 'singles', teams: [], scoring, createdBy: 'a1' }
+      return leaderboard(s, [plus, ten], [play(s, [plus, ten], {}, par)]).map((r) => [r.id, r.display])
+    }
+    expect(total('stableford')).toEqual([['b1', '46'], ['a1', '34']])
+    expect(total('stroke')).toEqual([['b1', '−10'], ['a1', '+2']])
+    // Shots go back on the easiest holes, stroke index 17 and 18.
+    const { round } = play({ kind: 'singles', scoring: 'stableford' }, [plus], {}, { a1: card() })
+    const lost = course.holes.filter((_, i) => {
+      const alone = { ...round, scores: { a1: PARS.map((p, k) => (k === i ? p : null)) } }
+      return scoreGame(alone, alone.games[0]).standings[0].value === 1
+    })
+    expect(lost.map((h) => h.si_m).sort()).toEqual([17, 18])
+    const single = play(cup, [plus, ten], { format: 'singles', matches: [{ a: ['a1'], b: ['b1'] }] }, par).round
+    expect(scoreGame(single, single.games[0]).note).toContain('b1 gets 12')
+    // Half of +2 and +1 is +1½, which rounds up to +1. The other pair are off 0.
+    const pairs = [mk('a1', 0, 0.9), mk('a2', 0, 1.9), mk('b1', 1), mk('b2', 1)]
+    const two = play(cup, pairs, { format: 'foursomes', matches: [{ a: ['a1', 'a2'], b: ['b1', 'b2'] }] }, {}).round
+    expect(scoreGame(two, two.games[0]).note).toContain('b1 & b2 get 1')
+  })
   it('counts a match from the hole the group teed off on', () => {
     const matches: Match[] = [{ a: ['a1'], b: ['b1'] }]
     const from10 = (xs: number[]) => PARS.map((p, i) => (i >= 9 && i < 9 + xs.length ? p + xs[i - 9] : null))

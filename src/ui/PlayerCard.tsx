@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Clip, Round } from '../engine/types'
-import { holePar, playingHandicap } from '../engine/handicap'
+import { holePar, indexText, playingHandicap } from '../engine/handicap'
 import { stablefordPoints } from '../engine/games'
 import { roundResults } from '../engine/settle'
 import { clipFacts } from '../engine/scoreName'
@@ -36,7 +36,7 @@ export function PlayerCard({ round, pid, onBack, onOpen }: { round: Round; pid: 
       </button>
       <h2>{p.name}'s scorecard</h2>
       <p className="muted small">
-        Playing handicap {ph} · {p.tee} tees · {thru === 0 ? 'not started' : `thru ${thru}`}
+        Playing handicap {indexText(ph)} · {p.tee} tees · {thru === 0 ? 'not started' : `thru ${thru}`}
       </p>
       <div className="minis">
         {main && at >= 0 && thru > 0 && (
