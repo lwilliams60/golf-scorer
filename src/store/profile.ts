@@ -37,6 +37,16 @@ export const setMyPlayerIn = (code: string, pid: string) => {
   addRecent(code)
 }
 
+// ---------- Tournaments ----------
+const TOURNAMENTS = 'golf:tournaments'
+/** Tournaments this player is in, newest first. */
+export const myTournaments = () => get<string[]>(TOURNAMENTS, [])
+export function setMyPlayerInTournament(code: string, pid: string) {
+  put(ME + code, pid)
+  put(TOURNAMENTS, [code, ...myTournaments().filter((c) => c !== code)].slice(0, 30))
+}
+export const forgetTournament = (code: string) => put(TOURNAMENTS, myTournaments().filter((c) => c !== code))
+
 export interface RecentRound {
   code: string
   at: number

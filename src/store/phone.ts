@@ -1,7 +1,7 @@
 /** Keeps one player's details apart from another's when they share a phone. */
 const OWNER = 'golf:owner'
 const KEPT = 'golf:kept:'
-const OWN = ['golf:profile', 'golf:recent', 'golf:shares', 'golf:sim', 'golf:swings', 'golf:hand', 'golf:coach', 'golf:dots']
+const OWN = ['golf:profile', 'golf:recent', 'golf:shares', 'golf:sim', 'golf:swings', 'golf:hand', 'golf:coach', 'golf:dots', 'golf:tournaments']
 const isOwn = (k: string) => OWN.includes(k) || k.startsWith('golf:me:')
 
 function move(keys: string[], to: (k: string) => string) {

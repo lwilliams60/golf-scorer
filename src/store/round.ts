@@ -8,10 +8,12 @@ export interface Setup {
   date: string
   course: Course
   games: GameConfig[]
-  groups: { id: string; players: string[] }[]
+  groups: { id: string; players: string[]; start?: number }[]
   createdBy: string
   /** How each game was set up. When present, games are laid out again as players join or move. */
   templates?: GameTemplate[]
+  /** Code of the tournament this round is part of. */
+  tournament?: string
 }
 
 export type StoredPlayer = Player & {
@@ -53,7 +55,10 @@ export function assemble(code: string, e: Entries): Round | null {
   for (const [k, v] of Object.entries(e)) {
     const [kind, a, b] = k.split('|')
     const i = Number(b)
-    if (kind === 'p') players.push(v as StoredPlayer)
+    // Someone taken out of a tournament round is kept as null.
+    if (kind === 'p') {
+      if (v) players.push(v as StoredPlayer)
+    }
     else if (kind === 's') arr(scores, a, null as number | null)[i] = v as number | null
     else if (kind === 't') arr(teamScores, a, null as number | null)[i] = v as number | null
     else if (kind === 'st') arr(stats, a, {} as HoleStats)[i] = v as HoleStats
@@ -94,6 +99,7 @@ export function assemble(code: string, e: Entries): Round | null {
     reactions,
     pairsToPick,
     updatedAt: Date.now(),
+    ...(setup.tournament ? { tournament: setup.tournament } : {}),
   }
 }
 
@@ -181,6 +187,7 @@ const ENTRY_EVENT = 'golf:entry'
 export async function writeMany(code: string, entries: Entries) {
   if (backend.kind !== 'local') keepCopy(code, entries)
   enqueue(code, entries)
+  for (const [k, v] of Object.entries(entries)) window.dispatchEvent(new CustomEvent<QueuedWrite>(ENTRY_EVENT, { detail: { code, k, v } }))
   const sent = flushQueue()
   if (backend.kind === 'local') await sent
 }
@@ -189,92 +196,110 @@ export function pendingCount() {
   return readQueue().length
 }
 
-// ---------- React hook ----------
-export function useRound(code: string) {
-  const [entries, setEntries] = useState<Entries | null>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'offline'>('loading')
-  const [pending, setPending] = useState(pendingCount())
-  const ref = useRef<Entries>({})
-  // Counts changes and remembers which one last touched each entry, to spot what changed while the server was answering.
-  const changes = useRef({ n: 0, last: new Map<string, number>() })
-  const touch = useCallback((k: string, v: unknown) => {
-    ref.current = { ...ref.current, [k]: v }
-    changes.current.last.set(k, ++changes.current.n)
-    setEntries(ref.current)
-  }, [])
+// ---------- Following a round live ----------
+export type Status = 'loading' | 'ready' | 'missing' | 'offline'
 
-  useEffect(() => {
-    let alive = true
-    /** Read the round from the server and keep anything newer from this phone or a live update. False when it isn't there. */
-    const fetchRound = async () => {
-      const began = changes.current.n
-      const remote = await backend.load(code)
-      if (!alive) return true
-      if (!remote) return false
-      const newer = Object.fromEntries([...changes.current.last].filter(([, n]) => n > began).map(([k]) => [k, ref.current[k]]))
-      const mine = Object.fromEntries(readQueue().filter((w) => w.code === code).map((w) => [w.k, w.v]))
-      ref.current = { ...ref.current, ...remote, ...newer, ...mine }
-      setEntries(ref.current)
-      setStatus('ready')
-      if (backend.kind !== 'local') keepCopy(code, ref.current)
-      return true
+/** How often the server is asked for anything the live updates missed, in 5 second ticks. */
+const REFRESH_TICKS = 4
+/** Every so many of those, everything is read again and not just what's new. */
+const FULL_EVERY = 12
+/** Phones stamp their own changes and their clocks differ, so look back further than the last check. */
+const OVERLAP_MS = 5 * 60_000
+
+/**
+ * Keeps the entries under a code up to date from this phone, the server and live updates.
+ * `head` is the entry that has to be there before there's anything to show.
+ */
+export function follow(code: string, head: string, show: (e: Entries) => void, setStatus: (s: Status) => void, setPending: (n: number) => void = () => {}) {
+  let alive = true
+  let entries: Entries = {}
+  // Counts changes and remembers which one last touched each entry, to spot what changed while the server was answering.
+  let changes = 0
+  const last = new Map<string, number>()
+  let checked: Date | null = null
+  const touch = (k: string, v: unknown) => {
+    entries = { ...entries, [k]: v }
+    last.set(k, ++changes)
+    if (alive) show(entries)
+  }
+  /** Read from the server and keep anything newer from this phone or a live update. False when it isn't there. */
+  const fetchAll = async (onlyNew = false) => {
+    const began = changes
+    const at = new Date()
+    const since = onlyNew && checked ? new Date(checked.getTime() - OVERLAP_MS) : undefined
+    const remote = await backend.load(code, since)
+    if (!alive) return true
+    if (!remote) {
+      if (since) checked = at
+      return Boolean(since)
     }
-    const apply = (k: string, v: unknown) => {
-      // A live update can echo an older value while this phone still has a newer one waiting to send.
-      if (readQueue().some((w) => w.code === code && w.k === k)) return
-      touch(k, v)
-      if (backend.kind !== 'local') keepCopy(code, { [k]: v })
+    const newer = Object.fromEntries([...last].filter(([, n]) => n > began).map(([k]) => [k, entries[k]]))
+    const mine = Object.fromEntries(readQueue().filter((w) => w.code === code).map((w) => [w.k, w.v]))
+    entries = { ...entries, ...remote, ...newer, ...mine }
+    checked = at
+    show(entries)
+    setStatus('ready')
+    if (backend.kind !== 'local') keepCopy(code, entries)
+    return true
+  }
+  const apply = (k: string, v: unknown) => {
+    // A live update can echo an older value while this phone still has a newer one waiting to send.
+    if (readQueue().some((w) => w.code === code && w.k === k)) return
+    touch(k, v)
+    if (backend.kind !== 'local') keepCopy(code, { [k]: v })
+  }
+  ;(async () => {
+    const cached = await localBackend.load(code)
+    if (cached && alive) {
+      entries = cached
+      show(cached)
+      // Part of a round, such as just my own name, isn't enough to show yet.
+      if (cached[head]) setStatus('ready')
     }
-    ;(async () => {
-      const cached = await localBackend.load(code)
-      if (cached && alive) {
-        ref.current = cached
-        setEntries(cached)
-        // Part of a round, such as just my own name, isn't enough to show yet.
-        if (cached[key.setup]) setStatus('ready')
-      }
-      try {
-        if (!(await fetchRound()) && !cached?.[key.setup]) setStatus('missing')
-      } catch {
-        if (alive) setStatus('offline')
-      }
-    })()
-    let unsub = backend.subscribe(code, apply)
-    const unsubLocal = backend.kind === 'local' ? () => {} : localBackend.subscribe(code, apply)
-    const shown = (ev: Event) => {
-      const w = (ev as CustomEvent<QueuedWrite>).detail
-      if (w.code === code) touch(w.k, w.v)
+    try {
+      if (!(await fetchAll()) && !cached?.[head]) setStatus('missing')
+    } catch {
+      if (alive) setStatus('offline')
     }
-    window.addEventListener(ENTRY_EVENT, shown)
-    // Safety net for when a phone sleeps or loses signal and misses live updates:
-    // re-read the round from the server and reconnect the live feed.
-    const refresh = async () => {
-      if (backend.kind === 'local') return
-      try {
-        await fetchRound()
-      } catch {
-        /* offline; try again next time */
-      }
+  })()
+  let unsub = backend.subscribe(code, apply)
+  const unsubLocal = backend.kind === 'local' ? () => {} : localBackend.subscribe(code, apply)
+  const shown = (ev: Event) => {
+    const w = (ev as CustomEvent<QueuedWrite>).detail
+    if (w.code === code) touch(w.k, w.v)
+  }
+  window.addEventListener(ENTRY_EVENT, shown)
+  // Safety net for when a phone sleeps or loses signal and misses live updates:
+  // read again from the server and reconnect the live feed.
+  const refresh = async (onlyNew = false) => {
+    if (backend.kind === 'local') return
+    try {
+      await fetchAll(onlyNew)
+    } catch {
+      /* offline; try again next time */
     }
-    let ticks = 0
-    const tick = setInterval(async () => {
-      setPending(await flushQueue())
-      if (++ticks % 4 === 0) refresh()
-    }, 5000)
-    const wake = async () => {
-      if (document.visibilityState !== 'visible') return
-      setPending(await flushQueue())
-      unsub()
-      unsub = backend.subscribe(code, apply)
-      refresh()
-    }
-    const online = async () => {
-      setPending(await flushQueue())
-      refresh()
-    }
-    window.addEventListener('online', online)
-    document.addEventListener('visibilitychange', wake)
-    return () => {
+  }
+  let ticks = 0
+  const tick = setInterval(async () => {
+    setPending(await flushQueue())
+    if (++ticks % REFRESH_TICKS === 0) refresh((ticks / REFRESH_TICKS) % FULL_EVERY !== 0)
+  }, 5000)
+  const wake = async () => {
+    if (document.visibilityState !== 'visible') return
+    setPending(await flushQueue())
+    unsub()
+    unsub = backend.subscribe(code, apply)
+    refresh()
+  }
+  const online = async () => {
+    setPending(await flushQueue())
+    refresh()
+  }
+  window.addEventListener('online', online)
+  document.addEventListener('visibilitychange', wake)
+  return {
+    touch,
+    stop() {
       alive = false
       unsub()
       unsubLocal()
@@ -282,20 +307,36 @@ export function useRound(code: string) {
       window.removeEventListener(ENTRY_EVENT, shown)
       window.removeEventListener('online', online)
       document.removeEventListener('visibilitychange', wake)
-    }
-  }, [code, touch])
+    },
+  }
+}
 
+// ---------- React hooks ----------
+/** Everything stored under a code, kept up to date. */
+export function useEntries(code: string, head: string) {
+  const [entries, setEntries] = useState<Entries | null>(null)
+  const [status, setStatus] = useState<Status>('loading')
+  const [pending, setPending] = useState(pendingCount())
+  const live = useRef<ReturnType<typeof follow> | null>(null)
+  useEffect(() => {
+    const f = follow(code, head, setEntries, setStatus, setPending)
+    live.current = f
+    return () => f.stop()
+  }, [code, head])
   const set = useCallback(
     async (k: string, v: unknown) => {
-      touch(k, v)
+      live.current?.touch(k, v)
       await write(code, k, v)
       setPending(pendingCount())
     },
-    [code, touch],
+    [code],
   )
+  return { entries, status, set, pending }
+}
 
-  const round = entries ? assemble(code, entries) : null
-  return { round, status, set, pending }
+export function useRound(code: string) {
+  const { entries, ...rest } = useEntries(code, key.setup)
+  return { round: entries ? assemble(code, entries) : null, ...rest }
 }
 
 export function newCode(): string {

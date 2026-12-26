@@ -3,7 +3,7 @@ import courseJson from '../data/newbury-and-crookham.json'
 import { canOpen, holeNeeds } from './finish'
 import { scoreGame } from './games'
 import {
-  cupBoard, drawGroups, drawMatches, drawTeams, groupSizes, leaderboard, matchGroups, matchLines, metBefore, pairOff, points, roundGames, shotgun,
+  cupBoard, drawGroups, drawMatches, drawTeams, groupSizes, leaderboard, matchPlaces, matchLines, metBefore, pairOff, placedGroups, placedMatches, placeSide, points, reorder, roundGames, shotgun,
   type Format, type Match, type TournamentSetup, type TPlayer, type TRound,
 } from './tournament'
 import type { Course, Round } from './types'
@@ -69,8 +69,15 @@ describe('cup', () => {
     expect(matchLines(tr, round)[0].badge).toBe('v')
   })
   it('puts two singles matches in each group of four', () => {
-    expect(matchGroups(pairOff(['a', 'b', 'c'], ['x', 'y', 'z'], 'singles'), 'singles')).toEqual([['a', 'x', 'b', 'y'], ['c', 'z']])
-    expect(matchGroups(pairOff(['a', 'b', 'c'], ['x', 'y', 'z'], 'fourball'), 'fourball')).toEqual([['a', 'b', 'x', 'y']])
+    const singles = matchPlaces(pairOff(['a', 'b', 'c'], ['x', 'y', 'z'], 'singles'))
+    expect(placedGroups(singles, [0, 9])).toEqual([{ players: ['a', 'x', 'b', 'y'], start: 0 }, { players: ['c', 'z'], start: 9 }])
+    expect(placedMatches(singles, 'singles')).toEqual({ matches: [{ a: ['a'], b: ['x'] }, { a: ['b'], b: ['y'] }, { a: ['c'], b: ['z'] }], short: 0 })
+    // The same people as pairs. The second group is one short on each side.
+    expect(placedMatches(reorder(singles), 'fourball')).toEqual({ matches: [{ a: ['a', 'b'], b: ['x', 'y'] }], short: 1 })
+    for (const f of ['singles', 'fourball'] as Format[]) {
+      const places = f === 'singles' ? singles : reorder(singles)
+      expect(places.every((p, i) => p === null || 'abc'.includes(p) === (placeSide(i, f) === 0))).toBe(true)
+    }
   })
   it('asks for both scores in foursomes when one player keeps them', () => {
     const { round } = play(cup, ps.filter((p) => p.id !== 'a3' && p.id !== 'b3'), { format: 'foursomes', matches: [{ a: ['a1', 'a2'], b: ['b1', 'b2'] }] }, {})

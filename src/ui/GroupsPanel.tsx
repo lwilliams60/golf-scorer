@@ -17,7 +17,8 @@ export function GroupsPanel({
   set: (k: string, v: unknown) => Promise<void>
   onBack: () => void
 }) {
-  const organiser = me === round.createdBy
+  // Groups in a tournament are set on the tournament's own page.
+  const organiser = me === round.createdBy && !round.tournament
   const newGroup = `g${Math.max(0, ...round.groups.map((g) => num(g.id))) + 1}`
   const started = round.players.some((p) => round.scores[p.id]?.some((s) => s != null))
 
@@ -41,14 +42,19 @@ export function GroupsPanel({
         {round.groups.length === 1 ? 'group' : 'groups'}
       </h2>
       <p className="muted small">
-        Players who join with the code are put in the next group with a space, up to four a group.
-        {organiser ? ' You set up this round, so you can move anyone.' : ' The organiser can move players between groups.'}
+        {round.tournament
+          ? 'The organiser sets the groups from the tournament page.'
+          : 'Players who join with the code are put in the next group with a space, up to four a group.'}
+        {round.tournament ? '' : organiser ? ' You set up this round, so you can move anyone.' : ' The organiser can move players between groups.'}
       </p>
       {organiser && started && <p className="warn small">Scores have started. Moving a player now changes the Wolf, Six Point and better ball games in both groups.</p>}
       {round.groups.map((g, gi) => (
         <section key={g.id} className="grp">
           <h3>
-            Group {gi + 1} <span className="muted small">· {g.players.length} of 4</span>
+            Group {gi + 1}{' '}
+            <span className="muted small">
+              · {g.start || round.groups.some((x) => x.start) ? `starts on hole ${round.course.holes[g.start ?? 0].n}` : `${g.players.length} of 4`}
+            </span>
           </h3>
           <ul className="grp-list">
             {g.players.map((pid) => {

@@ -1,6 +1,7 @@
 import { backend, localBackend } from './backend'
 import { assemble, write, type StoredPlayer } from './round'
-import { myPlayerIn, recentRounds, removeRecent, type Profile } from './profile'
+import { TOURNAMENT_HEAD } from './tournament'
+import { myPlayerIn, myTournaments, recentRounds, removeRecent, setMyPlayerInTournament, type Profile } from './profile'
 import { playingHandicap } from '../engine/handicap'
 import { stablefordPoints } from '../engine/games'
 import { moneyTotals, roundResults } from '../engine/settle'
@@ -19,11 +20,11 @@ export interface MyRound {
   points: number
   money: number
   games: string
-  /** Scramble-only rounds have a team score instead of the player's own. */
+  /** Rounds where teams play one ball have a team score instead of the player's own. */
   team?: { gross: number; holes: number }
 }
 
-const hiddenKey = (profileId: string) => `hidden|${profileId}`
+export const hiddenKey = (profileId: string) => `hidden|${profileId}`
 
 /** True while some holes of the round still have no score for this player. */
 export const isUnfinished = (m: MyRound) => (m.team ? missingScores(m.round, [m.pid]).length > 0 : m.facts.holesPlayed < m.round.course.holes.length)
@@ -90,6 +91,12 @@ async function loadOne(code: string, profile: Profile): Promise<MyRound | null> 
   let e = await localBackend.load(code)
   if (backend.kind !== 'local') e = (await within(backend.load(code), null)) ?? e
   if (e?.[hiddenKey(profile.id)]) return null
+  if (e?.[TOURNAMENT_HEAD]) {
+    // A tournament joined on another phone: list it here too.
+    const mine = Object.entries(e).find(([k, v]) => k.startsWith('p|') && (v as StoredPlayer | null)?.profileId === profile.id)
+    if (mine && !myTournaments().includes(code)) setMyPlayerInTournament(code, mine[0].slice(2))
+    return null
+  }
   const round = e ? assemble(code, e) : null
   if (!round) return null
   const pid = (round.players as StoredPlayer[]).find((p) => p.profileId === profile.id)?.id ?? myPlayerIn(code)

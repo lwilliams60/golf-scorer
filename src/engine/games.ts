@@ -543,6 +543,25 @@ export function scrambleHandicap(r: Round, team: string[]): number {
   return Math.round(chs.reduce((s, ch, k) => s + ch * (shares[k] ?? 0), 0) * 10) / 10
 }
 
+/** Whole shots each team gets in a match with one ball a team: the higher handicap gets the difference. */
+export function oneBallShots(r: Round, g: GameConfig): [number, number] {
+  const [ha, hb] = g.teams!.map((t) => whsRound(oneBallHandicap(r, g, t)))
+  return [Math.max(0, ha - hb), Math.max(0, hb - ha)]
+}
+
+/** Shots a player gets in a game. Head to head that is the difference from the lowest handicap in the match. */
+export function shotsIn(r: Round, g: GameConfig, pid: string): number {
+  const ph = phFor(r, g, pid)
+  const headToHead = g.type === 'match' || g.type === 'nassau' || (g.type === 'betterBall' && g.betterBallMode === 'match')
+  return headToHead ? ph - Math.min(...g.players.map((p) => phFor(r, g, p))) : ph
+}
+
+/** Place on a leaderboard, with a T when it's shared: 1, T2, T2, 4. */
+export function placeText(standings: Standing[], i: number): string {
+  const same = (s: Standing) => s.value === standings[i].value
+  return `${standings.filter(same).length > 1 ? 'T' : ''}${standings.findIndex(same) + 1}`
+}
+
 /** Formats where a team plays one ball and enters one score per hole. */
 export const ONE_BALL: GameConfig['type'][] = ['scramble', 'foursomes', 'greensomes']
 
@@ -559,8 +578,7 @@ export function oneBallHandicap(r: Round, g: GameConfig, team: string[]): number
 /** Two teams playing one ball each, hole by hole. The higher handicap gets the difference on the hardest holes. */
 function oneBallMatch(r: Round, g: GameConfig): GameResult {
   const [ta, tb] = g.teams!
-  const [ha, hb] = [ta, tb].map((t) => whsRound(oneBallHandicap(r, g, t)))
-  const shots = [Math.max(0, ha - hb), Math.max(0, hb - ha)]
+  const shots = oneBallShots(r, g)
   const holes: MatchHole[] = r.course.holes.map((h, i) => {
     const [a, b] = [ta, tb].map((t, k) => {
       const v = r.teamScores[teamKey(t)]?.[i]

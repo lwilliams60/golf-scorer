@@ -60,10 +60,11 @@ const ord = (n: number) => {
 const RESULT_NAME: Record<number, string> = { [-3]: 'Albatross', [-2]: 'Eagle', [-1]: 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double' }
 
 /** Most games are better shared than stroke play, so pick the first points or match game, else the first game. */
-function headlineGame(r: Round) {
-  const results = roundResults(r).filter((res) => res.standings.length > 1)
+function headlineGame(r: Round, pid: string) {
+  // In a tournament round with many matches, only the player's own counts.
+  const results = roundResults(r).filter((res) => res.standings.length > 1 && (!r.tournament || res.game.players.includes(pid)))
   if (!results.length) return null
-  const order = ['stableford', 'stroke', 'betterBall', 'match', 'sixPoint', 'skins', 'wolf', 'nassau', 'scramble', 'snake']
+  const order = ['stableford', 'stroke', 'betterBall', 'match', 'sixPoint', 'skins', 'wolf', 'nassau', 'scramble', 'foursomes', 'greensomes', 'snake']
   return [...results].sort((a, b) => order.indexOf(a.game.type) - order.indexOf(b.game.type))[0]
 }
 
@@ -133,7 +134,7 @@ export function buildShareCard(r: Round, pid: string): ShareCardData {
     })
   }
 
-  const res = headlineGame(r)
+  const res = headlineGame(r, p.id)
   const name = (id: string) => r.players.find((x) => x.id === id)?.name ?? id
   let game: ShareCardData['game'] = null
   if (res) {

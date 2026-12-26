@@ -73,12 +73,47 @@ export interface TRound {
   created: number
 }
 
-/** Two singles matches go out together; pairs matches fill a group by themselves. */
-export function matchGroups(matches: Match[], format: Format): string[][] {
-  const each = matches.map((m) => [...m.a, ...m.b])
-  if (format !== 'singles') return each
-  const out: string[][] = []
-  for (let i = 0; i < each.length; i += 2) out.push([...each[i], ...(each[i + 1] ?? [])])
+/**
+ * Groups are filled in as one list of places, four to a group. In a cup each match has its places together,
+ * first side first, so two singles matches go out in a group and a pairs match fills one by itself.
+ */
+export type Places = (string | null)[]
+export const GROUP = 4
+
+/** Which side a place belongs to in a cup. */
+export const placeSide = (i: number, format: Format) => (Math.floor(i / sideSize(format)) % 2) as 0 | 1
+
+/** Swaps the two middle places of every group, which turns singles places into pairs places and back. */
+export const reorder = (places: Places): Places => places.map((_, i) => places[i % GROUP === 1 ? i + 1 : i % GROUP === 2 ? i - 1 : i])
+
+/** Whole groups of places from draws of any size up to four. */
+export const toPlaces = (groups: string[][]): Places => groups.flatMap((g) => Array.from({ length: GROUP }, (_, i) => g[i] ?? null))
+export function matchPlaces(matches: Match[]): Places {
+  const all: Places = matches.flatMap((m) => [...m.a, ...m.b])
+  while (all.length % GROUP) all.push(null)
+  return all
+}
+
+/** Matches with every place filled, and how many are only part filled. */
+export function placedMatches(places: Places, format: Format): { matches: Match[]; short: number } {
+  const size = sideSize(format)
+  const matches: Match[] = []
+  let short = 0
+  for (let i = 0; i < places.length; i += size * 2) {
+    const ids = places.slice(i, i + size * 2)
+    if (ids.every((p) => p !== null)) matches.push({ a: ids.slice(0, size), b: ids.slice(size) })
+    else if (ids.some((p) => p !== null)) short++
+  }
+  return { matches, short }
+}
+
+/** Groups with someone in them, with the hole each tees off on. */
+export function placedGroups(places: Places, starts: number[]): TGroup[] {
+  const out: TGroup[] = []
+  for (let g = 0; g * GROUP < places.length; g++) {
+    const players = places.slice(g * GROUP, (g + 1) * GROUP).filter((p) => p !== null)
+    if (players.length) out.push({ players, start: starts[g] ?? 0 })
+  }
   return out
 }
 
@@ -118,7 +153,14 @@ export interface MatchLine {
 
 const share = (up: number): [number, number] => (up > 0 ? [1, 0] : up < 0 ? [0, 1] : [0.5, 0.5])
 
-export function matchLines(tr: TRound, round: Round | null): MatchLine[] {
+/** The matches being played in a cup round, or null in any other round. */
+export function cupMatches(round: Round): Match[] | null {
+  if (!round.tournament) return null
+  const games = round.games.filter((g) => /^m\d+$/.test(g.id))
+  return games.length ? games.map((g) => ({ a: g.teams?.[0] ?? [g.players[0]], b: g.teams?.[1] ?? [g.players[1]] })) : null
+}
+
+export function matchLines(tr: Pick<TRound, 'matches'>, round: Round | null | undefined): MatchLine[] {
   return (tr.matches ?? []).map((match, k) => {
     const game = round?.games.find((g) => g.id === `m${k + 1}`)
     // Everyone has to be in the round before it can be scored.
