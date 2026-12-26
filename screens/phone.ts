@@ -21,18 +21,27 @@ const items = (page: Page) =>
     return out
   })
 
-/** Scrolls the page, or the window open on top of it. Returns how far it went. */
+/** Scrolls the page, or the window open on top of it, and waits for it to stay there. Returns how far it went. */
 const scrollTo = async (page: Page, y: number) => {
-  const at = await page.evaluate((y) => {
-    const root = [...document.querySelectorAll('[role=dialog]')].pop()
-    if (root && !root.matches('.scroll')) return 0
-    const s = root ?? document.documentElement
-    s.scrollTop = y
-    return s.scrollTop
-  }, y)
-  // Lets the strip behind the clock fade in.
-  await page.waitForTimeout(250)
-  return at
+  const go = () =>
+    page.evaluate((y) => {
+      const root = [...document.querySelectorAll('[role=dialog]')].pop()
+      if (root && !root.matches('.scroll')) return { was: 0, now: 0 }
+      const s = root ?? document.documentElement
+      const was = s.scrollTop
+      s.scrollTop = y
+      return { was, now: s.scrollTop }
+    }, y)
+  let { now } = await go()
+  // The app may be about to scroll by itself, say to what's missing on a hole, so go again if it has moved.
+  for (let tries = 0; tries < 8; tries++) {
+    // Also lets the strip behind the clock fade in.
+    await page.waitForTimeout(250)
+    const again = await go()
+    now = again.now
+    if (again.was === again.now) return now
+  }
+  throw new Error('The page keeps scrolling by itself')
 }
 
 /** Controls a finger can reach that sit in the band between two heights. */
@@ -135,7 +144,8 @@ export const test = base.extend<{ phone: Phone; pair: Pair }>({
   pair: async ({ browser, phone, contextOptions }, run, info) => {
     const errors: string[] = []
     const open = async (top: number, bottom: number) => {
-      const context = await browser.newContext({ ...contextOptions, viewport: { width: phone.width, height: phone.height }, hasTouch: true })
+      // With motion off, nothing is still scrolling while the screen is measured.
+      const context = await browser.newContext({ ...contextOptions, viewport: { width: phone.width, height: phone.height }, hasTouch: true, reducedMotion: 'reduce' })
       // Nothing outside this computer is needed, and a slow reply must not change the result.
       await context.route(/fonts\.g|\/api\//, (r) => r.abort())
       await context.route(/server\.test/, (r) =>

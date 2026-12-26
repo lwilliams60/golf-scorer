@@ -5,7 +5,7 @@ import { indexText, parseIndex, playingHandicap } from './handicap'
 import { betterBallAllowance } from './games'
 import { expandGames } from './groups'
 import type { Course, Player } from './types'
-import { missingScores, teamsOnly } from './finish'
+import { canOpen, holeNeeds, missingScores, teamsOnly } from './finish'
 
 const player = (id: string, name: string) => ({ id, name, handicapIndex: 10, gender: 'm', tee: 'Purple' })
 const round = (types: string[], more: Record<string, unknown> = {}) =>
@@ -34,6 +34,41 @@ describe('finishing a round', () => {
     const r = round(['scramble', 'stableford'], team(18))
     expect(teamsOnly(r)).toBeNull()
     expect(missingScores(r, ['a', 'b']).map((m) => m.label)).toEqual(['Ann', 'Bob'])
+  })
+})
+
+describe('completing a hole', () => {
+  const shots = { tee: 'fairway', approachDist: '100-125', approach: 'green', firstPutt: '10-20', putts: 2 }
+  const kinds = (r: ReturnType<typeof round>, hole = 0) => holeNeeds(r, 'a', hole).map((x) => x.label)
+
+  it('asks for my score and shots when everyone scores themselves', () => {
+    expect(kinds(round(['stableford']))).toEqual(['your score', 'your tee shot', 'approach distance', 'approach', 'first putt', 'putts'])
+    expect(kinds(round(['stableford'], { 's|a|0': 4, 'st|a|0': shots }))).toEqual([])
+  })
+  it('asks the scorer for every score, and nobody else', () => {
+    const done = { 's|a|0': 4, 'st|a|0': shots }
+    expect(kinds(round(['stableford'], { ...done, 'scorer|g1': 'a' }))).toEqual(["Bob's score"])
+    expect(kinds(round(['stableford'], { 'st|a|0': shots, 'scorer|g1': 'b' }))).toEqual([])
+  })
+  it('skips shots after picking up, the tee shot on a par 3 and the first putt when holed from off the green', () => {
+    expect(kinds(round(['stableford'], { 's|a|0': 0 }))).toEqual([])
+    const par3 = course.holes.findIndex((h) => h.par_m === 3)
+    expect(kinds(round(['stableford']), par3)).not.toContain('your tee shot')
+    expect(kinds(round(['stableford'], { 's|a|0': 4, 'st|a|0': { ...shots, firstPutt: undefined, putts: 0 } }))).toEqual([])
+  })
+  it('asks only for the team score in a scramble', () => {
+    expect(kinds(round(['scramble']))).toEqual(['the team score'])
+    expect(kinds(round(['scramble'], team(1)))).toEqual([])
+  })
+  it('opens the next hole once this one is done, any hole to start on, and holes already started', () => {
+    expect(canOpen(round(['stableford']), 'a', 0, 9)).toBe(true)
+    const part = round(['stableford'], { 's|a|0': 4 })
+    expect(canOpen(part, 'a', 0, 1)).toBe(false)
+    const done = round(['stableford'], { 's|a|0': 4, 'st|a|0': shots, 's|a|9': 4 })
+    expect(canOpen(done, 'a', 0, 1)).toBe(true)
+    expect(canOpen(done, 'a', 0, 2)).toBe(false)
+    expect(canOpen(done, 'a', 0, 9)).toBe(true)
+    expect(canOpen(done, 'a', 9, 3)).toBe(true)
   })
 })
 

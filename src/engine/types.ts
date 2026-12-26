@@ -81,6 +81,13 @@ export type GameType =
   | 'wolf'
   | 'snake'
 
+/** What each player puts in for the best front 9, back 9 and whole round. 0 = no pot. */
+export interface Pots {
+  front: number
+  back: number
+  overall: number
+}
+
 export interface GameConfig {
   id: string
   type: GameType
@@ -94,6 +101,8 @@ export interface GameConfig {
   exact?: boolean
   /** Money per point / skin / bet / stroke. 0 = no money. */
   stake: number
+  /** Stroke play and Stableford: a pot for the best score instead of money per stroke or point. The stake is then 0. */
+  pots?: Pots
   gross?: boolean
   /** Snake: amount added per three-putt. */
   snakeGrowth?: number

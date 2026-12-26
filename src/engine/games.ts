@@ -1,5 +1,5 @@
 import { holePar, holeSI, playingHandicap, strokesOnHole, courseHandicap } from './handicap'
-import type { GameConfig, Player, Round } from './types'
+import type { GameConfig, Player, Pots, Round } from './types'
 
 export interface Standing {
   id: string
@@ -122,6 +122,54 @@ function fmtMoney(n: number) {
   return v
 }
 
+/** Whether there is any money on a game. */
+export const hasMoney = (g: GameConfig) => g.stake > 0 || (g.snakeGrowth ?? 0) > 0 || (g.pots != null && Object.values(g.pots).some((x) => x > 0))
+
+const pounds = (n: number) => `£${n.toFixed(2).replace(/\.00$/, '')}`
+
+/**
+ * Pots for the best front 9, back 9 and round. Everyone puts in the same and the best score takes it all; a tie splits it.
+ * A pot is only won once every player has finished that part. `scoreOn` gives a hole's score, higher being better:
+ * null when it isn't entered, -Infinity when that player can no longer win.
+ */
+function potMoney(r: Round, players: string[], pots: Pots, scoreOn: (pid: string, i: number) => number | null) {
+  const n = NHOLES(r)
+  const half = Math.floor(n / 2)
+  const parts: [string, number, number, number][] = [
+    ['Front 9', pots.front, 0, half],
+    ['Back 9', pots.back, half, n],
+    ['Overall', pots.overall, 0, n],
+  ]
+  const money: Record<string, number> = {}
+  const lines: string[] = []
+  for (const [label, each, from, to] of parts) {
+    if (!each || players.length < 2) continue
+    const pot = pounds(each * players.length)
+    const totals = players.map((p) => {
+      let sum = 0
+      for (let i = from; i < to; i++) {
+        const v = scoreOn(p, i)
+        if (v === null) return null
+        sum += v
+      }
+      return sum
+    })
+    if (totals.some((t) => t === null)) {
+      lines.push(`${label}: ${pot} to play for`)
+      continue
+    }
+    const best = Math.max(...(totals as number[]))
+    const winners = players.filter((_, k) => totals[k] === best)
+    if (best === -PICKUP || winners.length === players.length) {
+      lines.push(`${label}: ${best === -PICKUP ? 'nobody finished' : 'all tied'}, money back`)
+      continue
+    }
+    for (const p of players) money[p] = (money[p] ?? 0) - each + (winners.includes(p) ? (each * players.length) / winners.length : 0)
+    lines.push(`${label}: ${winners.map((p) => name(r, p)).join(' & ')} ${winners.length > 1 ? 'split' : 'wins'} ${pot}`)
+  }
+  return { money, note: lines.join(' · ') || undefined }
+}
+
 // ---------- Stroke play ----------
 function strokePlay(r: Round, g: GameConfig): GameResult {
   const standings: Standing[] = []
@@ -156,6 +204,14 @@ function strokePlay(r: Round, g: GameConfig): GameResult {
       detail: nr ? 'Picked up' : `${g.gross ? 'Gross' : 'Net'} ${net} thru ${thru}`,
     })
   }
+  if (g.pots) {
+    const phs = Object.fromEntries(g.players.map((p) => [p, phFor(r, g, p)]))
+    const won = potMoney(r, g.players, g.pots, (p, i) => {
+      const v = netScore(r, p, i, phs[p])
+      return v === null ? null : -v
+    })
+    return { game: g, title: `${GAME_LABELS.stroke}${g.gross ? ' (gross)' : ''}`, standings: sortStandings(standings, true), holeNotes: [], ...won }
+  }
   // Stroke play money: stake per stroke, only once everyone has a full card.
   const money = allComplete && g.stake ? pairwiseMoney(Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, -v])), g.stake) : {}
   return { game: g, title: `${GAME_LABELS.stroke}${g.gross ? ' (gross)' : ''}`, standings: sortStandings(standings, true), money, holeNotes: [] }
@@ -177,6 +233,11 @@ function stableford(r: Round, g: GameConfig): GameResult {
     }
     pts[pid] = total
     standings.push({ id: pid, label: name(r, pid), value: total, display: `${total}`, detail: `thru ${thru} · PH ${ph}` })
+  }
+  if (g.pots) {
+    const phs = Object.fromEntries(g.players.map((p) => [p, phFor(r, g, p)]))
+    const won = potMoney(r, g.players, g.pots, (p, i) => stablefordPoints(r, p, i, phs[p]))
+    return { game: g, title: GAME_LABELS.stableford, standings: sortStandings(standings, false), holeNotes: [], ...won }
   }
   return { game: g, title: GAME_LABELS.stableford, standings: sortStandings(standings, false), money: g.stake ? pairwiseMoney(pts, g.stake) : {}, holeNotes: [] }
 }

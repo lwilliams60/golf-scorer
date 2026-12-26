@@ -2,10 +2,10 @@ import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
 import { go } from '../nav'
 import { courseHandicap, holePar, holeSI, playingHandicap, strokesOnHole, teeFor } from '../engine/handicap'
 import { TeeSelect } from './TeeSelect'
-import { currentWolf, GAME_LABELS, stablefordPoints, type GameResult } from '../engine/games'
+import { currentWolf, GAME_LABELS, hasMoney, stablefordPoints, type GameResult } from '../engine/games'
 import { moneyTotals, roundResults, settle } from '../engine/settle'
 import { ShareCards } from './ShareCards'
-import { missingScores, teamsOnly } from '../engine/finish'
+import { canOpen, holeNeeds, missingScores, teamsOnly, type NeedKind } from '../engine/finish'
 import type { ApproachBand, ApproachResult, HoleStats, Clip, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
 import { APPROACH_BANDS, approachBandLabel, holeFacts, PUTT_BANDS } from '../engine/stats'
 import { backend } from '../store/backend'
@@ -79,6 +79,7 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
     requestAnimationFrame(() => window.scrollTo({ top: viewing.y }))
   }
   const lit = tab === 'player' ? viewing?.from : tab
+  const tabs = round.games.some(hasMoney) ? TABS : TABS.filter(([t]) => t !== 'settle')
 
   async function share() {
     const url = `${location.origin}${location.pathname}#join/${code}`
@@ -123,7 +124,7 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
       </div>
       <div className="rtabs">
         <nav className="tabs">
-          {TABS.map(([t, label]) => (
+          {tabs.map(([t, label]) => (
             <button key={t} className={lit === t ? 'on' : ''} onClick={() => openTab(t)}>
               {label}
             </button>
@@ -183,10 +184,12 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
 
 // ---------------- Scorecard ----------------
 const DOTS_KNOWN = 'golf:dots'
-function firstOpenHole(round: Round, players: string[]) {
+function firstOpenHole(round: Round, players: string[], me: string) {
   const n = round.course.holes.length
-  for (let i = 0; i < n; i++) if (players.some((p) => round.scores[p]?.[i] == null)) return i
-  return n - 1
+  const i = round.course.holes.findIndex((_, k) => players.some((p) => round.scores[p]?.[k] == null))
+  const open = i < 0 ? n - 1 : i
+  // Scores in but shots still to log: carry on with that hole.
+  return open > 0 && i >= 0 && holeNeeds(round, me, open - 1).length > 0 ? open - 1 : open
 }
 
 function Scorecard({
@@ -215,14 +218,34 @@ function Scorecard({
     setGroupId(myGroup.id)
   }
   const group = round.groups.find((g) => g.id === groupId) ?? myGroup
-  const [hole, setHoleState] = useState(() => firstOpenHole(round, group.players))
+  const [hole, setHoleState] = useState(() => firstOpenHole(round, group.players, me))
+  // Set when someone tries to move on too early: what's missing is marked until it's filled in.
+  const [asked, setAsked] = useState(false)
   const sheet = useRef<HTMLElement>(null)
   // Further down the page, a hole change starts the next hole from its heading. The ring stays put when it's in view.
   const setHole = (i: number) => {
     setHoleState(i)
+    setAsked(false)
     const el = sheet.current
     if (el && el.getBoundingClientRect().top < 60) el.scrollIntoView()
   }
+  const needs = group.players.includes(me) ? holeNeeds(round, me, hole) : []
+  const ask = () => {
+    setAsked(true)
+    // People who turn off motion on their phone get there straight away.
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    // After the marks are drawn.
+    requestAnimationFrame(() => sheet.current?.querySelector('.need')?.scrollIntoView({ block: 'center', behavior }))
+  }
+  /** Moves on only when this hole is complete. */
+  const leave = (then: () => void) => (needs.length ? ask() : then())
+  const pickHole = (i: number) => {
+    if (!group.players.includes(me) || canOpen(round, me, hole, i)) return setHole(i)
+    if (needs.length) return ask()
+    // This hole is done but one in between isn't, so open that one.
+    setHole(round.course.holes.findIndex((_, k) => k > hole && holeNeeds(round, me, k).length > 0))
+  }
+  const need = (kind: NeedKind, id?: string) => asked && needs.some((x) => x.kind === kind && x.id === id)
   const h = round.course.holes[hole]
   const n = round.course.holes.length
   const byId = (id: string) => round.players.find((p) => p.id === id)!
@@ -281,7 +304,7 @@ function Scorecard({
         </select>
       )}
       <div className="dialrow">
-        <HoleDial holes={dial} current={hole} onPick={setHole}>
+        <HoleDial holes={dial} current={hole} onPick={pickHole}>
           {shown.id !== me && <span>{shown.name}</span>}
           <span className="big">{played.length === 0 ? '–' : toPar === 0 ? 'E' : toPar > 0 ? `+${toPar}` : `−${-toPar}`}</span>
           <span>{played.length === 0 ? 'No scores yet' : points != null ? `${points} points` : `${strokesSoFar} strokes`}</span>
@@ -315,7 +338,7 @@ function Scorecard({
           <button className="nav" aria-label="Previous hole" disabled={hole === 0} onClick={() => setHole(hole - 1)}>
             <BackIcon />
           </button>
-          <button className="nav" aria-label="Next hole" disabled={hole === n - 1} onClick={() => setHole(hole + 1)}>
+          <button className="nav" aria-label="Next hole" disabled={hole === n - 1} onClick={() => leave(() => setHole(hole + 1))}>
             <NextIcon />
           </button>
         </div>
@@ -337,7 +360,7 @@ function Scorecard({
         {wolfGame && <WolfPicker round={round} game={wolfGame} hole={hole} byId={byId} set={set} />}
 
         {scrambleTeam ? (
-          <div className="prow-score">
+          <div className={`prow-score ${need('team') ? 'need' : ''}`}>
             <div>
               <strong>Team score</strong>
               <div className="muted small">{scrambleTeam.map((p) => byId(p).name).join(' & ')}</div>
@@ -358,7 +381,7 @@ function Scorecard({
           const v = round.scores[pid]?.[hole] ?? null
           const clips = (round.clips ?? []).filter((c) => c.player === pid && c.hole === hole)
           return (
-            <div className={`prow-score ${pid === me ? 'me' : ''}`} key={pid}>
+            <div className={`prow-score ${pid === me ? 'me' : ''} ${need('score', pid) ? 'need' : ''}`} key={pid}>
               {clipsOn &&
                 (clips[0] ? (
                   <button className="cam has" aria-label={`Open ${p.name}'s ${clips.length === 1 ? clips[0].kind : `${clips.length} clips`} on this hole`} onClick={() => onOpen(clips, clips[0].id, { player: pid, hole })}>
@@ -402,7 +425,7 @@ function Scorecard({
         {hole < 2 && <p className="muted small">Couldn't finish a hole? Tap the score again to mark P/U (picked up).</p>}
         {scorer && scorer !== me && <p className="muted small">{byId(scorer).name} is scoring for this group. You can still log your own shots below.</p>}
 
-        {group.players.includes(me) && !teamOnly && <QuickStats par={holePar(h, meP)} gross={round.scores[me]?.[hole]} stats={myStats} onChange={setStat} />}
+        {group.players.includes(me) && !teamOnly && <QuickStats par={holePar(h, meP)} gross={round.scores[me]?.[hole]} stats={myStats} need={need} onChange={setStat} />}
         {group.players.includes(me) && hole === 0 && (
           <div className="statrow" style={{ marginTop: 14 }}>
             <span>My tees</span>
@@ -410,16 +433,21 @@ function Scorecard({
           </div>
         )}
         {hole === 0 && <p className="muted small">Course handicap {courseHandicap(round.course, meP)} off {meP.tee}.</p>}
+        {asked && needs.length > 0 && (
+          <p className="needs" role="alert">
+            Still to add on hole {h.n}: {needs.map((x) => x.label).join(', ')}.
+          </p>
+        )}
         <div className="holebtns">
           <button className="secondary" onClick={onBoard}>
             Leaderboard
           </button>
           {hole < n - 1 ? (
-            <button className="primary" onClick={() => setHole(hole + 1)}>
+            <button className="primary" onClick={() => leave(() => setHole(hole + 1))}>
               Next hole
             </button>
           ) : (
-            <FinishButton round={round} players={group.players} onFinish={onFinish} onGoTo={setHole} />
+            <FinishButton round={round} players={group.players} onFinish={() => leave(onFinish)} onGoTo={setHole} />
           )}
         </div>
       </section>
@@ -470,7 +498,7 @@ function Chips<T extends string | number>({ items, value, four, onPick }: { item
 }
 
 /** A few taps per hole. Everything else (GIR, up and downs, sand saves, strokes gained) is worked out. */
-function QuickStats({ par, gross, stats, onChange }: { par: number; gross: number | null | undefined; stats: HoleStats; onChange: (p: Partial<HoleStats>) => void }) {
+function QuickStats({ par, gross, stats, need, onChange }: { par: number; gross: number | null | undefined; stats: HoleStats; need: (kind: NeedKind) => boolean; onChange: (p: Partial<HoleStats>) => void }) {
   const tee = stats.tee ?? (stats.fairway === 'hit' ? 'fairway' : stats.fairway === 'left' || stats.fairway === 'right' ? stats.fairway : undefined)
   const f = holeFacts(par, gross, stats)
   const notes: string[] = []
@@ -493,7 +521,7 @@ function QuickStats({ par, gross, stats, onChange }: { par: number; gross: numbe
   return (
     <section>
       {par >= 4 && (
-        <div className="chipgroup">
+        <div className={`chipgroup ${need('tee') ? 'need' : ''}`}>
           <div className="sechead">
             <strong>Tee shot</strong>
             <span>par 4s and 5s</span>
@@ -501,28 +529,28 @@ function QuickStats({ par, gross, stats, onChange }: { par: number; gross: numbe
           <Chips items={TEE_CHIPS} value={tee} onPick={(v) => onChange({ tee: v, fairway: undefined })} />
         </div>
       )}
-      <div className="chipgroup">
+      <div className={`chipgroup ${need('approachDist') ? 'need' : ''}`}>
         <div className="sechead">
           <strong>Approach distance</strong>
           <span>yards to the pin</span>
         </div>
         <Chips four items={APPROACH_BANDS.map((b) => [b.id, b.label] as [ApproachBand, string])} value={stats.approachDist} onPick={(v) => onChange({ approachDist: v })} />
       </div>
-      <div className="chipgroup">
+      <div className={`chipgroup ${need('approach') ? 'need' : ''}`}>
         <div className="sechead">
           <strong>Approach</strong>
           <span>green or where it missed</span>
         </div>
         <Chips items={APPROACH_CHIPS} value={stats.approach} onPick={(v) => onChange({ approach: v, gir: undefined })} />
       </div>
-      <div className="chipgroup">
+      <div className={`chipgroup ${need('firstPutt') ? 'need' : ''}`}>
         <div className="sechead">
           <strong>First putt</strong>
           <span>roughly how far</span>
         </div>
         <Chips items={PUTT_BANDS.map((b) => [b.id, b.label] as [PuttBand, string])} value={stats.firstPutt} onPick={(v) => onChange({ firstPutt: v })} />
       </div>
-      <div className="puttrow">
+      <div className={`puttrow ${need('putts') ? 'need' : ''}`}>
         <strong>Putts</strong>
         <Chips
           items={[
@@ -665,7 +693,7 @@ function Board({ round, me, onSummary, onSettle, onPlayer, onOpen }: { round: Ro
           </section>
         )
       })}
-      {round.games.some((g) => g.stake > 0) && (
+      {round.games.some(hasMoney) && (
         <button className="primary block" onClick={onSettle}>
           Settle up
         </button>
@@ -744,7 +772,7 @@ function Payments({ round, totals, final }: { round: Round; totals: Record<strin
           Share results
         </button>
       )}
-      {!final && <p className="muted small">Match bets, stroke play and scramble pay out once those games finish. Points games update live.</p>}
+      {!final && <p className="muted small">Match bets, stroke play and scramble pay out once those games finish. Pots pay out once everyone has finished that part. Money per point updates live.</p>}
     </section>
   )
 }
@@ -753,7 +781,7 @@ function Settle({ round }: { round: Round }) {
   const results = useMemo(() => roundResults(round), [round])
   const totals = moneyTotals(results)
   const name = (id: string) => round.players.find((p) => p.id === id)?.name ?? id
-  const anyStake = round.games.some((g) => g.stake > 0)
+  const anyStake = round.games.some(hasMoney)
 
   if (!anyStake) return <main className="pad"><p className="muted">No money games in this round.</p></main>
   return (
@@ -764,10 +792,13 @@ function Settle({ round }: { round: Round }) {
         <table className="standings">
           <tbody>
             {results
-              .filter((r) => r.game.stake > 0)
+              .filter((r) => hasMoney(r.game))
               .map((r) => (
                 <tr key={r.game.id}>
-                  <td>{r.title}</td>
+                  <td>
+                    {r.title}
+                    {r.game.pots && r.note && <div className="muted small">{r.note}</div>}
+                  </td>
                   <td className="val small">
                     {Object.entries(r.money)
                       .filter(([, v]) => Math.abs(v) > 0.001)
@@ -891,7 +922,7 @@ function Summary({ round, me, onBack }: { round: Round; me: string; onBack: () =
   const [sharing, setSharing] = useState(false)
   const results = useMemo(() => roundResults(round), [round])
   const totals = moneyTotals(results)
-  const anyStake = round.games.some((g) => g.stake > 0)
+  const anyStake = round.games.some(hasMoney)
   const missing = missingScores(round, round.players.map((p) => p.id))
   return (
     <main className="pad">

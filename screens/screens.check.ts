@@ -17,7 +17,7 @@ async function newPlayer(pair: Pair) {
   })
 }
 
-async function newRound(pair: Pair) {
+async function newRound(pair: Pair, pots = false) {
   await newPlayer(pair)
   await pair.both(async (p) => {
     await p.goto(`${APP}#create`)
@@ -27,9 +27,32 @@ async function newRound(pair: Pair) {
     await p.getByText('+ Add player').click()
     await p.getByLabel('Name', { exact: true }).last().fill('Grace')
     await p.getByPlaceholder('14.2').last().fill('25')
+    if (pots) {
+      const game = p.locator('.game').filter({ hasText: 'Stableford' }).first()
+      await expect(game.getByLabel(/£/)).toHaveCount(0)
+      await game.getByRole('button', { name: 'Add a bet' }).click()
+      await game.getByLabel('How it pays').selectOption('nines')
+      await game.getByLabel('£ front 9').fill('5')
+      await game.getByLabel('£ back 9').fill('5')
+      await game.getByLabel('£ overall').fill('10')
+      await expect(game.getByText('Each player puts in £20. With 2 players, the pots are £10 front, £10 back, £20 overall. A tie splits it.')).toBeVisible()
+    }
+  })
+  if (pots) await pair.check('New round with pots')
+  await pair.both(async (p) => {
     await p.getByRole('button', { name: 'Create round' }).click()
     await p.locator('.dial').waitFor()
   })
+}
+
+/** The five taps for your own shots on a hole. */
+async function logShots(p: Page, distance: string) {
+  const group = (title: string) => p.locator('.chipgroup').filter({ has: p.getByText(title, { exact: true }) })
+  if (await group('Tee shot').count()) await group('Tee shot').getByRole('button', { name: 'Fairway' }).click()
+  await group('Approach distance').getByRole('button', { name: distance, exact: true }).click()
+  await group('Approach').getByRole('button', { name: 'Green', exact: true }).click()
+  await group('First putt').getByRole('button', { name: '3–10 ft' }).click()
+  await p.locator('.puttrow').getByRole('button', { name: '2', exact: true }).click()
 }
 
 const tab = (pair: Pair, name: string) => pair.both((p) => p.locator('.rtabs button', { hasText: name }).click())
@@ -89,7 +112,9 @@ test('round', async ({ pair }) => {
     await p.locator('.dotbtn').first().click()
     await expect(line).toBeVisible()
   })
-  for (const name of ['Leaderboard', 'Moments', 'Settle up']) {
+  // Nobody is betting in this round, so there is nothing to settle.
+  await pair.both((p) => expect(p.getByRole('button', { name: 'Settle up' })).toHaveCount(0))
+  for (const name of ['Leaderboard', 'Moments']) {
     await tab(pair, name)
     await pair.check(name)
   }
@@ -97,21 +122,40 @@ test('round', async ({ pair }) => {
   await pair.check('Groups')
 })
 
-test('stats and the finished round', async ({ pair }) => {
+test('each hole is completed before the next', async ({ pair }) => {
   await newRound(pair)
+  await pair.both(async (p) => {
+    await p.locator('.scorerbar select').selectOption({ index: 1 })
+    await p.locator('.prow-score .val').first().click()
+    await p.getByRole('button', { name: 'Next hole' }).last().click()
+    await expect(p.getByRole('alert')).toHaveText("Still to add on hole 1: Grace's score, your tee shot, approach distance, approach, first putt, putts.")
+    await p.getByRole('button', { name: /^Hole 5,/ }).click()
+    await expect(p.getByRole('heading', { name: 'Hole 1', exact: true })).toBeVisible()
+  })
+  await pair.check('Hole not complete')
+  await pair.both(async (p) => {
+    await p.locator('.prow-score .val').last().click()
+    await logShots(p, '100–125')
+    await expect(p.getByRole('alert')).toBeHidden()
+    await p.getByRole('button', { name: 'Next hole' }).last().click()
+    await p.getByRole('heading', { name: 'Hole 2', exact: true }).waitFor()
+  })
+})
+
+test('stats and the finished round', async ({ pair }) => {
+  await newRound(pair, true)
   await pair.both(async (p) => {
     await p.locator('.scorerbar select').selectOption({ index: 1 })
     for (let hole = 1; hole <= 18; hole++) {
       await p.getByRole('heading', { name: `Hole ${hole}`, exact: true }).waitFor()
-      await p.locator('.prow-score .val').first().click()
-      await p.locator('.prow-score .val').last().click()
-      if (hole <= 2) {
-        await p.getByRole('button', { name: hole === 1 ? 'Under 50' : '75–100', exact: true }).click()
-        await p.getByRole('button', { name: 'Green', exact: true }).click()
-      }
+      for (const val of await p.locator('.prow-score .val').all()) await val.click()
+      await logShots(p, hole === 1 ? 'Under 50' : '75–100')
       if (hole < 18) await p.getByRole('button', { name: 'Next hole' }).last().click()
     }
   })
+  await tab(pair, 'Settle up')
+  await pair.both((p) => p.getByText(/Front 9: .* wins £10 · Back 9: .* wins £10 · Overall: .* wins £20/).waitFor())
+  await pair.check('Settle up with pots')
   await tab(pair, 'Leaderboard')
   await pair.both(async (p) => {
     await p.getByRole('button', { name: 'Round summary' }).click()
@@ -135,7 +179,7 @@ test('stats and the finished round', async ({ pair }) => {
     await p.getByRole('button', { name: 'Share my last rounds' }).click()
     const token = await p.waitForFunction(() => Object.values(localStorage).map((v) => /"token":"([^"]+)"/.exec(v)?.[1]).find(Boolean))
     await p.goto(`${APP}#coach/${await token.jsonValue()}`)
-    await p.locator('.standings').waitFor()
+    await p.locator('.standings').first().waitFor()
   })
   await pair.check("Coach's page")
 })

@@ -25,7 +25,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'Full playing handicap (100%) by default, worked out from your Handicap Index and tees.',
     pickUp: 'Every hole needs a score. If you pick up, your card shows NR (no return) and you drop out of the stroke play result, though you stay in the other games.',
-    money: 'Paid per stroke. Each player settles with each other player on the difference between their net totals, once every card is complete.',
+    money: 'You choose. Best score wins: everyone puts in the same and the lowest total takes the pot. Front 9, back 9 and overall: a pot for each, paid once everyone has finished that part. A tie splits the pot. Per stroke: each player settles with each other player on the difference between their totals, once every card is complete.',
   },
   stableford: {
     summary: 'Score points on each hole against your net par. Most points wins.',
@@ -36,7 +36,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'Full playing handicap (100%) by default.',
     pickUp: "Once you can't score a point on a hole, pick up and tap your score until it shows P/U. You get 0 points for that hole and carry on.",
-    money: 'Paid per point. Each player settles with each other player on the difference in points.',
+    money: 'You choose. Best score wins: everyone puts in the same and the most points takes the pot. Front 9, back 9 and overall: a pot for each, paid once everyone has finished that part. A tie splits the pot. Per point: each player settles with each other player on the difference in points.',
   },
   match: {
     summary: 'Two players go head to head, hole by hole.',

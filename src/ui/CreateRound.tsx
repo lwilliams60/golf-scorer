@@ -23,7 +23,15 @@ interface PRow {
   profileId?: string
 }
 
+type Bet = 'best' | 'nines' | 'each'
+
 interface GameOpt {
+  /** Money is off until the player taps Add a bet. */
+  betting: boolean
+  /** Stroke play and Stableford: one pot, three pots, or money per stroke or point. */
+  bet: Bet
+  front: string
+  back: string
   on: boolean
   stake: string
   allowance: string
@@ -54,11 +62,26 @@ function RulesPanel({ type }: { type: GameType }) {
   )
 }
 
+/** What the pots come to, so it's clear the amount is what each player puts in. */
+function PotHint({ nines, o, players }: { nines: boolean; o: GameOpt; players: number }) {
+  const pots = (nines ? [['front', o.front], ['back', o.back], ['overall', o.stake]] : [['', o.stake]]).map(([label, v]) => ({ label, each: Number(v) || 0 })).filter((p) => p.each > 0)
+  if (!pots.length) return null
+  const gbp = (n: number) => `£${n.toFixed(2).replace(/\.00$/, '')}`
+  const list = pots.map((p) => `${gbp(p.each * players)}${p.label && ` ${p.label}`}`).join(', ')
+  return (
+    <p className="muted small wide">
+      {players < 2
+        ? `Each player puts in ${gbp(pots.reduce((t, p) => t + p.each, 0))}. The best score takes the pot, and a tie splits it.`
+        : `Each player puts in ${gbp(pots.reduce((t, p) => t + p.each, 0))}. With ${players} players, the ${pots.length > 1 ? 'pots are' : 'pot is'} ${list}. A tie splits it.`}
+    </p>
+  )
+}
+
 const FIELD_GAMES: GameType[] = ['stableford', 'stroke', 'skins', 'betterBall', 'wolf', 'sixPoint', 'snake', 'match', 'nassau', 'scramble']
 
 const HELP: Partial<Record<GameType, string>> = {
   stableford: 'Points per hole on net score. Whole field.',
-  stroke: 'Lowest total wins, net or gross. Money is per stroke.',
+  stroke: 'Lowest total wins, net or gross. ',
   skins: 'Outright best net score wins the skin; ties carry over.',
   betterBall: 'Pairs within each group (1st & 2nd v 3rd & 4th).',
   wolf: 'Each group of exactly 4.',
@@ -71,6 +94,8 @@ const HELP: Partial<Record<GameType, string>> = {
 
 /** An amount of money, or blank for none. */
 const isAmount = (s: string) => /^(\d+(\.\d{1,2})?)?$/.test(s.trim())
+
+const hasPots = (t: GameType) => t === 'stroke' || t === 'stableford'
 
 function chunkGroups(n: number): number[] {
   // Balanced groups of up to 4, e.g. 6 → 3+3, 7 → 4+3, 9 → 3+3+3.
@@ -106,7 +131,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
   const [rulesOpen, setRulesOpen] = useState<GameType | null>(null)
   const [games, setGames] = useState<Record<string, GameOpt>>(() =>
     Object.fromEntries(
-      FIELD_GAMES.map((t) => [t, { on: t === 'stableford', stake: '', allowance: String(Math.round(DEFAULT_ALLOWANCE[t] * 100)), extra: t === 'snake' ? '0' : undefined, mode: 'stableford' }]),
+      FIELD_GAMES.map((t) => [t, { on: t === 'stableford', betting: false, bet: 'best', front: '', back: '', stake: '', allowance: String(Math.round(DEFAULT_ALLOWANCE[t] * 100)), extra: t === 'snake' ? '0' : undefined, mode: 'stableford' }]),
     ),
   )
   const [busy, setBusy] = useState(false)
@@ -123,10 +148,14 @@ export function CreateRound({ profile }: { profile: Profile }) {
   const upd = (id: string, patch: Partial<PRow>) => setPlayers((ps) => ps.map((p) => (p.id === id ? { ...p, ...patch } : p)))
   const updGame = (t: string, patch: Partial<GameOpt>) => setGames((gs) => ({ ...gs, [t]: { ...gs[t], ...patch } }))
 
+  // Three pots need a front and back nine.
+  const betFor = (t: GameType): Bet => (!hasPots(t) ? 'each' : games[t].bet === 'nines' && course && course.holes.length !== 18 ? 'best' : games[t].bet)
+
   const badIndex = rows.find((r) => r.index.trim() && parseIndex(r.index) == null)
   const badGame = FIELD_GAMES.find((t) => {
     const o = games[t]
-    return o.on && !(isAmount(o.stake) && isAmount(o.extra ?? '') && /^\d{1,3}$/.test(o.allowance.trim()) && Number(o.allowance) <= 100)
+    const moneyOk = !o.betting || (isAmount(o.stake) && (betFor(t) !== 'nines' || (isAmount(o.front) && isAmount(o.back))) && isAmount(o.extra ?? ''))
+    return o.on && !(moneyOk && /^\d{1,3}$/.test(o.allowance.trim()) && Number(o.allowance) <= 100)
   })
   const valid = course && rows.length >= 1 && rows.length <= 32 && rows.every((r) => r.name.trim() && parseIndex(r.index) != null) && !badGame
 
@@ -139,9 +168,14 @@ export function CreateRound({ profile }: { profile: Profile }) {
     for (const t of FIELD_GAMES) {
       const o = games[t]
       if (!o.on) continue
-      const tp: GameTemplate = { type: t, allowance: Number(o.allowance) / 100, exact: true, stake: Number(o.stake) || 0 }
+      const tp: GameTemplate = { type: t, allowance: Number(o.allowance) / 100, exact: true, stake: o.betting ? Number(o.stake) || 0 : 0 }
+      const bet = betFor(t)
+      if (o.betting && bet !== 'each') {
+        tp.pots = { front: bet === 'nines' ? Number(o.front) || 0 : 0, back: bet === 'nines' ? Number(o.back) || 0 : 0, overall: tp.stake }
+        tp.stake = 0
+      }
       if (t === 'stroke' && o.mode === 'gross') tp.gross = true
-      if (t === 'snake') tp.snakeGrowth = Number(o.extra) || 0
+      if (t === 'snake') tp.snakeGrowth = o.betting ? Number(o.extra) || 0 : 0
       if (t === 'betterBall') tp.betterBallMode = o.mode === 'match' ? 'match' : 'stableford'
       // No pair yet is fine: the organiser picks it once people have joined.
       if ((t === 'match' || t === 'nassau') && o.a && o.b && o.a !== o.b) tp.pair = [o.a, o.b]
@@ -323,10 +357,6 @@ export function CreateRound({ profile }: { profile: Profile }) {
                       <input inputMode="numeric" value={o.allowance} onChange={(e) => updGame(t, { allowance: e.target.value })} />
                     </label>
                   )}
-                  <label>
-                    £ {t === 'skins' ? 'per skin' : t === 'match' || t === 'nassau' || t === 'scramble' ? 'per bet' : t === 'stroke' ? 'per stroke' : t === 'snake' ? 'snake' : 'per point'}
-                    <input inputMode="decimal" value={o.stake} placeholder="0" onChange={(e) => updGame(t, { stake: e.target.value })} />
-                  </label>
                   {t === 'stroke' && (
                     <label>
                       Scoring
@@ -334,12 +364,6 @@ export function CreateRound({ profile }: { profile: Profile }) {
                         <option value="net">Net</option>
                         <option value="gross">Gross</option>
                       </select>
-                    </label>
-                  )}
-                  {t === 'snake' && (
-                    <label>
-                      + £ per 3-putt
-                      <input inputMode="decimal" value={o.extra} onChange={(e) => updGame(t, { extra: e.target.value })} />
                     </label>
                   )}
                   {t === 'betterBall' && (
@@ -372,6 +396,49 @@ export function CreateRound({ profile }: { profile: Profile }) {
                       ))}
                     </>
                   )}
+                </div>
+              )}
+              {o.on && !o.betting && (
+                <button type="button" className="betbtn" aria-label={`Add a bet to ${GAME_LABELS[t]}`} onClick={() => updGame(t, { betting: true })}>
+                  + Add a bet <span className="muted">optional</span>
+                </button>
+              )}
+              {o.on && o.betting && (
+                <div className="opts bets">
+                  <div className="bethead wide">
+                    <strong>Betting</strong>
+                    <button type="button" className="link" aria-label={`Remove the bet from ${GAME_LABELS[t]}`} onClick={() => updGame(t, { betting: false })}>
+                      Remove
+                    </button>
+                  </div>
+                  {hasPots(t) && (
+                    <label className="wide">
+                      How it pays
+                      <select value={betFor(t)} onChange={(e) => updGame(t, { bet: e.target.value as Bet })}>
+                        <option value="best">Best score wins the pot</option>
+                        {(!course || course.holes.length === 18) && <option value="nines">Front 9, back 9 and overall pots</option>}
+                        <option value="each">{t === 'stroke' ? 'Per stroke' : 'Per point'}</option>
+                      </select>
+                    </label>
+                  )}
+                  {betFor(t) === 'nines' &&
+                    (['front', 'back'] as const).map((k) => (
+                      <label key={k}>
+                        £ {k} 9
+                        <input inputMode="decimal" value={o[k]} placeholder="0" onChange={(e) => updGame(t, { [k]: e.target.value })} />
+                      </label>
+                    ))}
+                  <label>
+                    £ {betFor(t) === 'nines' ? 'overall' : betFor(t) === 'best' ? 'each player' : t === 'skins' ? 'per skin' : t === 'match' || t === 'nassau' || t === 'scramble' ? 'per bet' : t === 'stroke' ? 'per stroke' : t === 'snake' ? 'snake' : 'per point'}
+                    <input inputMode="decimal" value={o.stake} placeholder="0" onChange={(e) => updGame(t, { stake: e.target.value })} />
+                  </label>
+                  {t === 'snake' && (
+                    <label>
+                      + £ per 3-putt
+                      <input inputMode="decimal" value={o.extra} onChange={(e) => updGame(t, { extra: e.target.value })} />
+                    </label>
+                  )}
+                  {betFor(t) !== 'each' && <PotHint nines={betFor(t) === 'nines'} o={o} players={rows.length} />}
                 </div>
               )}
             </div>
