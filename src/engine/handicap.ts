@@ -30,6 +30,9 @@ export function whsRound(x: number): number {
   return Math.sign(x) * Math.round(Math.abs(x) + 1e-9)
 }
 
+/** Rounds .5 upwards, so a plus handicap of 1.5 (stored as -1.5) becomes +1. */
+export const halfUp = (x: number) => Math.round(x + 1e-9) + 0
+
 /** Course Handicap before rounding. */
 function exactCourseHandicap(course: Course, player: Player): number {
   const r = ratingFor(course, player)
@@ -44,7 +47,7 @@ function exactCourseHandicap(course: Course, player: Player): number {
  */
 export function playingHandicap(course: Course, player: Player, allowance: number, exact = false): number {
   // At 100% the two are the same.
-  if (exact && allowance !== 1) return Math.round(exactCourseHandicap(course, player) * allowance + 1e-9) + 0
+  if (exact && allowance !== 1) return halfUp(exactCourseHandicap(course, player) * allowance)
   return whsRound(courseHandicap(course, player) * allowance)
 }
 

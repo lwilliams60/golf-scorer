@@ -131,7 +131,37 @@ test('foursomes from the 10th', async ({ pair }) => {
 })
 
 test('teams and singles', async ({ pair }) => {
-  await start(pair, /^Singles/, 5)
+  await start(pair, /^Singles/, 4)
+  await pair.both(async (p) => {
+    // The iPhone keypad has only numbers, so the + is a button.
+    await p.getByLabel("Player's name").fill('Harry')
+    const box = p.locator('.hcpin input')
+    await box.click()
+    await p.locator('.hcpin button').click()
+    await expect(box).toBeFocused()
+    await box.pressSequentially('2.1')
+  })
+  await pair.check('Plus handicap')
+  await pair.both(async (p) => {
+    await p.getByRole('button', { name: 'Add', exact: true }).click()
+    await expect(p.locator('.tplayers li').last()).toHaveText('Harry+2.1')
+    // The keypad pushes the page up on an iPhone. The tabs move down by as much, clear of the clock.
+    await p.setViewportSize({ width: p.viewportSize()!.width, height: 420 })
+    await p.mouse.wheel(0, 300)
+    const top = () => p.locator('.rtabs').evaluate((e) => e.getBoundingClientRect().top)
+    await expect.poll(() => p.evaluate(() => scrollY)).toBeGreaterThan(200)
+    const before = await top()
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport!, 'offsetTop', { value: 34, configurable: true })
+      visualViewport!.dispatchEvent(new Event('scroll'))
+    })
+    expect((await top()) - before).toBe(34)
+    await p.evaluate(() => {
+      Object.defineProperty(visualViewport!, 'offsetTop', { value: 0, configurable: true })
+      visualViewport!.dispatchEvent(new Event('scroll'))
+    })
+    await p.setViewportSize(pair.size)
+  })
   await pair.both(async (p) => {
     await p.getByRole('button', { name: 'Scores' }).click()
     await p.getByRole('button', { name: 'Add the first round' }).click()
@@ -171,4 +201,35 @@ test('teams and singles', async ({ pair }) => {
     await p.getByRole('button', { name: '+ Add team' }).click()
   })
   await pair.check('New team tournament')
+})
+
+test('pairs stay together', async ({ pair }) => {
+  await start(pair, /^Teams/, 8)
+  const couples = (p: Page) => p.locator('.fourplaces').evaluateAll((gs) => gs.flatMap((g) => [0, 2].map((k) => [...g.querySelectorAll('.place')].slice(k, k + 2).map((e) => e.querySelector('.nm')?.textContent ?? '').sort().join(' & '))).sort())
+  await pair.both(async (p) => {
+    // Eight players in the four teams.
+    await p.getByRole('button', { name: 'Randomise teams' }).click()
+    await expect(p.locator('.grp h3').first()).toHaveText('Team 1 2')
+    const teams = await p.locator('.grp').evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll('li button span:first-child')].map((e) => e.textContent).sort().join(' & ')).filter(Boolean).sort())
+    await p.getByRole('button', { name: 'Scores' }).click()
+    await p.getByRole('button', { name: 'Add the first round' }).click()
+    await pickCourse(p)
+    // By hand, one tap places both.
+    await expect(p.locator('.grp .chip')).toHaveCount(4)
+    await p.locator('.grp .chip').first().click()
+    await expect(p.locator('.place:not(.empty)')).toHaveCount(2)
+    for (let i = 0; i < 3; i++) {
+      await p.getByRole('button', { name: 'Randomise groups' }).click()
+      expect(await couples(p)).toEqual(teams)
+    }
+    // A swap moves both partners.
+    const names = p.locator('.place .nm')
+    const was = await names.allTextContents()
+    await p.locator('.place').nth(1).click()
+    await expect(p.locator('.place.on')).toHaveCount(2)
+    await p.locator('.place').nth(6).click()
+    expect(await names.allTextContents()).toEqual([...was.slice(6), ...was.slice(2, 6), ...was.slice(0, 2)])
+    expect(await couples(p)).toEqual(teams)
+  })
+  await pair.check('Groups for pairs')
 })

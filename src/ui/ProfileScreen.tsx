@@ -6,6 +6,7 @@ import { go } from '../nav'
 import type { Gender } from '../engine/types'
 import { newId } from '../store/round'
 import { indexText, parseIndex } from '../engine/handicap'
+import { HandicapInput } from './HandicapInput'
 
 export function ProfileScreen({
   profile,
@@ -24,7 +25,6 @@ export function ProfileScreen({
   const [gender, setGender] = useState<Gender>(profile?.gender ?? 'm')
   const idx = parseIndex(index)
   const valid = name.trim() && idx != null
-  const plus = /^[+-]/.test(index.trim())
 
   return (
     <div className="screen">
@@ -44,12 +44,9 @@ export function ProfileScreen({
         </label>
         <label className="field">
           Handicap Index
-          <input inputMode="decimal" value={index} onChange={(e) => setIndex(e.target.value)} placeholder="e.g. 14.2" />
+          <HandicapInput value={index} onChange={setIndex} />
         </label>
-        {/* The iPhone number pad has no + key. */}
-        <button className="link small" onClick={() => setIndex(plus ? index.trim().slice(1) : `+${index.trim()}`)}>
-          {plus ? 'Not a plus handicap' : 'Better than scratch? Add a +'}
-        </button>
+        <p className="muted small">{index.trim().startsWith('+') ? 'Plus handicap: you give shots back to the course.' : 'Better than scratch? Tap the + first.'}</p>
         {index.trim().length > 1 && idx == null && <p className="warn small">Enter a handicap from +10 to 54.</p>}
         <div className="field">
           Card

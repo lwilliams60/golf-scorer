@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { indexText, parseIndex } from '../engine/handicap'
 import { drawTeams, MAX_PLAYERS, type TPlayer } from '../engine/tournament'
+import { HandicapInput } from './HandicapInput'
 import type { Gender, Round } from '../engine/types'
 import { writeMany } from '../store/round'
 import { newTPlayer, savePlayer, tkey, type Tournament } from '../store/tournament'
@@ -13,7 +14,7 @@ export function TournamentPlayers({ t, me, rounds, organiser, onEditDetails }: {
   const sections: { key: number | null; label: string; players: TPlayer[] }[] = teams.length
     ? [...teams.map((label, k) => ({ key: k as number | null, label, players: t.players.filter((p) => p.team === k) })), { key: null, label: 'Not in a team yet', players: t.players.filter((p) => p.team == null || p.team >= teams.length) }]
     : [{ key: null, label: 'Players', players: t.players }]
-  const average = (ps: TPlayer[]) => (ps.reduce((s, p) => s + p.handicapIndex, 0) / ps.length).toFixed(1)
+  const average = (ps: TPlayer[]) => indexText(Math.round((ps.reduce((s, p) => s + p.handicapIndex, 0) / ps.length) * 10) / 10)
   const cup = t.setup.kind === 'cup'
   // Once match-ups are made, moving people between teams would leave them playing for the wrong side.
   const locked = teams.length > 0 && inRound.size > 0
@@ -126,14 +127,18 @@ function AddPlayer({ onAdd }: { onAdd: (name: string, index: number, gender: Gen
       <div className="pcard-row addrow">
         <label>
           <span>Handicap</span>
-          <input inputMode="decimal" placeholder="14.2" value={index} onChange={(e) => setIndex(e.target.value)} />
+          <HandicapInput value={index} onChange={setIndex} />
         </label>
         <GenderSelect value={gender} onChange={setGender} />
         <button className="primary" disabled={!ok}>
           Add
         </button>
       </div>
-      {index.trim() && parsed == null && <p className="warn small">A handicap is from +10 to 54.</p>}
+      {index.replace('+', '').trim() && parsed == null ? (
+        <p className="warn small">A handicap is from +10 to 54.</p>
+      ) : (
+        <p className="muted small">{index.startsWith('+') ? 'Plus handicap: gives shots back to the course.' : 'Better than scratch? Tap the + first.'}</p>
+      )}
     </form>
   )
 }
@@ -170,7 +175,7 @@ function EditPlayer({
         <div className="pcard-row even">
           <label>
             <span>Handicap</span>
-            <input inputMode="decimal" value={index} onChange={(e) => setIndex(e.target.value)} />
+            <HandicapInput value={index} onChange={setIndex} />
           </label>
           <GenderSelect value={gender} onChange={setGender} />
         </div>
