@@ -29,7 +29,9 @@ async function newRound(pair: Pair, pots = false) {
     await p.getByPlaceholder('14.2').last().fill('25')
     if (pots) {
       const game = p.locator('.game').filter({ hasText: 'Stableford' }).first()
-      await game.getByLabel('Betting').selectOption('nines')
+      await expect(game.getByLabel(/£/)).toHaveCount(0)
+      await game.getByRole('button', { name: 'Add a bet' }).click()
+      await game.getByLabel('How it pays').selectOption('nines')
       await game.getByLabel('£ front 9').fill('5')
       await game.getByLabel('£ back 9').fill('5')
       await game.getByLabel('£ overall').fill('10')

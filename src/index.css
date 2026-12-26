@@ -125,6 +125,11 @@ main .link { color: var(--accent); }
 .game.on { border-color: var(--accent); }
 .game p { margin: 0 0 6px 32px; }
 .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 32px; }
+.betbtn { display: block; min-height: 44px; margin: 6px 0 0 32px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 15px; font-weight: 600; cursor: pointer; }
+.betbtn .muted { margin-left: 4px; font-size: 13px; font-weight: 400; }
+.opts.bets { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--line); }
+.bethead { display: flex; align-items: center; justify-content: space-between; }
+.bethead .link { min-height: 44px; color: var(--accent); }
 .opts .wide { flex: 1 1 100%; margin: 0; }
 .opts label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); flex: 1 1 110px; }
 .tabs { display: flex; gap: 4px; padding: 5px; border-radius: 20px; background: var(--card); }
