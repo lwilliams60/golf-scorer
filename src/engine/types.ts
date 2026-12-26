@@ -80,6 +80,8 @@ export type GameType =
   | 'sixPoint'
   | 'wolf'
   | 'snake'
+  | 'foursomes'
+  | 'greensomes'
 
 /** What each player puts in for the best front 9, back 9 and whole round. 0 = no pot. */
 export interface Pots {
@@ -93,7 +95,7 @@ export interface GameConfig {
   type: GameType
   /** Player ids taking part (individual games), in tee order for Wolf. */
   players: string[]
-  /** Teams of player ids (betterBall, scramble). */
+  /** Teams of player ids (betterBall, scramble, foursomes, greensomes). */
   teams?: string[][]
   /** Handicap allowance, 0..1. */
   allowance: number
@@ -108,6 +110,8 @@ export interface GameConfig {
   snakeGrowth?: number
   /** Better ball: 'stableford' or 'match'. */
   betterBallMode?: 'stableford' | 'match'
+  /** Texas scramble: two teams against each other, hole by hole, instead of lowest total. */
+  scrambleMode?: 'match'
   /** Six point split. */
   sixPointSplit?: '420' | '321'
 }
@@ -144,15 +148,18 @@ export interface Round {
   date: string
   course: Course
   players: Player[]
-  groups: { id: string; players: string[]; scorer: string | null }[]
+  /** `start` is the hole the group tees off on, from 0. */
+  groups: { id: string; players: string[]; scorer: string | null; start?: number }[]
   games: GameConfig[]
   scores: Scores
-  /** Scramble team scores keyed by team key (player ids joined by '+'). */
+  /** Scores of teams playing one ball (scramble, foursomes, greensomes), keyed by team key (player ids joined by '+'). */
   teamScores: Scores
   stats: Stats
   wolf: Record<string, (WolfChoice | null)[]>
   createdBy: string
   updatedAt: number
+  /** Code of the tournament this round is part of. */
+  tournament?: string
   /** Newest first. */
   clips?: Clip[]
   reactions?: Record<string, ClipReactions>

@@ -9,6 +9,7 @@ import { benchmarkFor, hcpLabel } from '../data/benchmarks'
 import { FocusList, KeyStats } from './Insights'
 import { RoundList, StartButtons } from './RoundList'
 import { indexText } from '../engine/handicap'
+import { TournamentList } from './NewScreen'
 import { TabBar } from './TabBar'
 import { photo } from './Photo'
 import { TrendLine } from './StatsCharts'
@@ -66,6 +67,7 @@ export function HomeScreen({ profile }: { profile: Profile }) {
           <TrendLine trend={trend} typical={benchmarkFor(profile.handicapIndex).toPar} />
         </div>
         <StartButtons />
+        <TournamentList latest={all} />
         {mine && mine.length === 0 && (
           <section className="card">
             <h2 className="ct">Your stats start here</h2>

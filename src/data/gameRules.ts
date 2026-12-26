@@ -1,4 +1,4 @@
-import type { GameType } from '../engine/types'
+import type { RoundGame } from './bets'
 
 export interface GameRules {
   /** One line on what the game is. */
@@ -15,7 +15,7 @@ export interface GameRules {
  * Plain-English rules for each game, written to match how the app scores it.
  * Checked against England Golf, Golf Monthly, Golf Digest, National Club Golfer and the USGA Rules of Handicapping, November 2026.
  */
-export const GAME_RULES: Record<GameType, GameRules> = {
+export const GAME_RULES: Record<RoundGame, GameRules> = {
   stroke: {
     summary: 'Count every shot. The lowest total net score over the round wins.',
     howItWorks: [

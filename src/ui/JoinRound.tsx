@@ -5,10 +5,13 @@ import { indexText } from '../engine/handicap'
 import { assemble, key, newId, writeMany, type StoredPlayer } from '../store/round'
 import { setMyPlayerIn, type Profile } from '../store/profile'
 import type { Round } from '../engine/types'
+import { assembleTournament, type Tournament } from '../store/tournament'
+import { TournamentJoin } from './TournamentJoin'
 
 export function JoinRound({ profile, initialCode }: { profile: Profile; initialCode?: string }) {
   const [code, setCode] = useState((initialCode ?? '').toUpperCase())
   const [round, setRound] = useState<Round | null>(null)
+  const [tournament, setTournament] = useState<Tournament | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -22,9 +25,19 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
     setBusy(true)
     setError('')
     try {
-      const e = await backend.load(code.trim().toUpperCase())
-      const r = e ? assemble(code.trim().toUpperCase(), e) : null
-      if (!r) setError('No round found with that code.')
+      let at = code.trim().toUpperCase()
+      let e = await backend.load(at)
+      let r = e ? assemble(at, e) : null
+      if (r?.tournament) {
+        // The code of one round in a tournament: join the tournament itself.
+        at = r.tournament
+        e = await backend.load(at)
+        r = null
+      }
+      const t = e ? assembleTournament(at, e) : null
+      if (e && t && backend.kind !== 'local') keepCopy(at, e)
+      setTournament(t)
+      if (!r && !t) setError('Nothing found with that code.')
       // Already on this phone when they join, even if the signal drops.
       if (e && r && backend.kind !== 'local') keepCopy(r.code, e)
       setRound(r)
@@ -73,13 +86,14 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
         <button className="link" onClick={() => go('')}>
           ‹ Back
         </button>
-        <h1>Join a round</h1>
+        <h1>{tournament ? 'Join a tournament' : 'Join with a code'}</h1>
       </header>
       <main className="pad">
-        {!round && (
+        {tournament && <TournamentJoin t={tournament} profile={profile} />}
+        {!round && !tournament && (
           <>
             <label className="field">
-              Round code
+              Code for a round or tournament
               <input
                 className="code"
                 value={code}
@@ -90,7 +104,7 @@ export function JoinRound({ profile, initialCode }: { profile: Profile; initialC
               />
             </label>
             <button className="primary block" disabled={code.trim().length !== 6 || busy} onClick={find}>
-              {busy ? 'Looking…' : 'Find round'}
+              {busy ? 'Looking…' : 'Find it'}
             </button>
             {error && <p className="warn">{error}</p>}
           </>

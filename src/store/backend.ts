@@ -9,7 +9,8 @@ export type Listener = (k: string, v: unknown) => void
 /** Where rounds are stored and synced. Every piece of a round is one key/value "entry". */
 export interface Backend {
   kind: 'local' | 'supabase'
-  load(code: string): Promise<Entries | null>
+  /** Everything stored under a code, or only what changed since a time. Null when nothing is there. */
+  load(code: string, since?: Date): Promise<Entries | null>
   upsert(code: string, k: string, v: unknown): Promise<void>
   subscribe(code: string, cb: Listener): () => void
   /** Add something to a shared list. If it's already there, only the player who added it can change it. */
@@ -120,15 +121,13 @@ export function supabaseBackend(sb: SupabaseClient): Backend {
 
   return {
     kind: 'supabase',
-    async load(code) {
+    async load(code, since) {
       await ensureJoined(code)
       const out: Entries = {}
       let after = ''
       for (;;) {
-        const { data, error } = await sb
-          .from('entries')
-          .select('k,v')
-          .eq('code', code)
+        const rows = sb.from('entries').select('k,v').eq('code', code)
+        const { data, error } = await (since ? rows.gt('updated_at', since.toISOString()) : rows)
           .gt('k', after)
           .order('k')
           .limit(PAGE)

@@ -62,10 +62,15 @@ describe('loading a big round', () => {
   it('reads past the 1,000 rows Supabase returns at a time', async () => {
     const rows = Array.from({ length: PAGE * 2 + 5 }, (_, i) => ({ k: `s|${String(i).padStart(5, '0')}`, v: i }))
     let after = ''
+    let since = ''
     const q = {
       select: () => q,
       eq: () => q,
-      gt: (_: string, k: string) => ((after = k), q),
+      gt: (col: string, k: string) => {
+        if (col === 'updated_at') since = k
+        else after = k
+        return q
+      },
       order: () => q,
       limit: () => q,
       abortSignal: async () => ({ data: rows.filter((r) => r.k > after).slice(0, PAGE), error: null }),
@@ -73,6 +78,11 @@ describe('loading a big round', () => {
     const sb = { from: () => q, auth: { getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => {} } }
     const got = await supabaseBackend(sb as unknown as SupabaseClient).load('ABC123')
     expect(Object.keys(got!)).toHaveLength(rows.length)
+    expect(since).toBe('')
+    // The regular check asks only for what has changed.
+    after = ''
+    await supabaseBackend(sb as unknown as SupabaseClient).load('ABC123', new Date('2027-05-07T10:00:00Z'))
+    expect(since).toBe('2027-05-07T10:00:00.000Z')
   })
 })
 

@@ -17,6 +17,8 @@ export interface GameTemplate {
 export interface Group {
   id: string
   players: string[]
+  /** Hole this group tees off on, from 0. */
+  start?: number
 }
 
 export interface Placeable {
@@ -35,7 +37,7 @@ const groupNum = (id: string) => Number(/^g(\d+)$/.exec(id)?.[1] ?? 0)
  * then players who joined themselves, in the order they joined, filling groups up to `size`.
  */
 export function placeGroups(setupGroups: Group[], players: Placeable[], size = 4): Group[] {
-  const groups: Group[] = setupGroups.map((g) => ({ id: g.id, players: [] }))
+  const groups: Group[] = setupGroups.map((g) => ({ id: g.id, players: [], ...(g.start ? { start: g.start } : {}) }))
   const find = (id: string) => groups.find((g) => g.id === id)
   const placed = new Set<string>()
   const add = (gid: string, pid: string) => {

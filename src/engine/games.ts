@@ -1,4 +1,4 @@
-import { holePar, holeSI, playingHandicap, strokesOnHole, courseHandicap } from './handicap'
+import { holePar, holeSI, playingHandicap, strokesOnHole, courseHandicap, whsRound } from './handicap'
 import type { GameConfig, Player, Pots, Round } from './types'
 
 export interface Standing {
@@ -21,6 +21,8 @@ export interface GameResult {
   holeNotes: (string | null)[]
   /** Extra live info, e.g. snake holder. */
   note?: string
+  /** Head-to-head games: where the match stands. Positive `up` is the first side. */
+  match?: MatchStatus
 }
 
 export const GAME_LABELS: Record<GameConfig['type'], string> = {
@@ -34,6 +36,8 @@ export const GAME_LABELS: Record<GameConfig['type'], string> = {
   sixPoint: 'Six Point',
   wolf: 'Wolf',
   snake: 'Snake',
+  foursomes: 'Foursomes',
+  greensomes: 'Greensomes',
 }
 
 export const DEFAULT_ALLOWANCE: Record<GameConfig['type'], number> = {
@@ -47,6 +51,8 @@ export const DEFAULT_ALLOWANCE: Record<GameConfig['type'], number> = {
   sixPoint: 1,
   wolf: 1,
   snake: 0,
+  foursomes: 0.5,
+  greensomes: 1,
 }
 
 /** WHS allowance for four-ball: 85% in Stableford, 90% in match play. */
@@ -290,6 +296,12 @@ function singlesHoles(r: Round, g: GameConfig): { holes: MatchHole[]; a: string;
   return { holes, a, b, strokesA, strokesB }
 }
 
+/** Holes in the order this player's group plays them, for groups that don't tee off on the 1st. */
+export function inPlayOrder<T>(r: Round, pid: string, holes: T[]): T[] {
+  const start = r.groups.find((g) => g.players.includes(pid))?.start ?? 0
+  return [...holes.slice(start), ...holes.slice(0, start)]
+}
+
 export interface MatchStatus {
   /** Positive = first side up. */
   up: number
@@ -342,7 +354,7 @@ function matchMoney(st: MatchStatus, teamA: string[], teamB: string[], stake: nu
 
 function matchPlay(r: Round, g: GameConfig): GameResult {
   const { holes, a, b, strokesA, strokesB } = singlesHoles(r, g)
-  const st = matchStatus(holes, name(r, a), name(r, b))
+  const st = matchStatus(inPlayOrder(r, a, holes), name(r, a), name(r, b))
   const money: Record<string, number> = {}
   matchMoney(st, [a], [b], g.stake, money)
   const getter = strokesA > 0 ? `${name(r, a)} gets ${strokesA}` : strokesB > 0 ? `${name(r, b)} gets ${strokesB}` : 'Level'
@@ -356,6 +368,7 @@ function matchPlay(r: Round, g: GameConfig): GameResult {
     money,
     holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? name(r, a) : name(r, b))),
     note: `${st.text} · ${getter}`,
+    match: st,
   }
 }
 
@@ -409,7 +422,7 @@ function betterBall(r: Round, g: GameConfig): GameResult {
       else holes.push({ result: best[0] < best[1] ? 1 : best[1] < best[0] ? -1 : best[0] === PICKUP ? 0 : 0 })
     }
     const [ta, tb] = teams
-    const st = matchStatus(holes, teamName(r, ta), teamName(r, tb))
+    const st = matchStatus(inPlayOrder(r, ta[0], holes), teamName(r, ta), teamName(r, tb))
     const money: Record<string, number> = {}
     matchMoney(st, ta, tb, g.stake, money)
     const lines: string[] = []
@@ -430,6 +443,7 @@ function betterBall(r: Round, g: GameConfig): GameResult {
       money,
       holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? teamName(r, ta) : teamName(r, tb))),
       note: lines.join(' · ') || st.text,
+      match: st,
     }
   }
   const pts: Record<string, number> = {}
@@ -529,7 +543,68 @@ export function scrambleHandicap(r: Round, team: string[]): number {
   return Math.round(chs.reduce((s, ch, k) => s + ch * (shares[k] ?? 0), 0) * 10) / 10
 }
 
+/** Whole shots each team gets in a match with one ball a team: the higher handicap gets the difference. */
+export function oneBallShots(r: Round, g: GameConfig): [number, number] {
+  const [ha, hb] = g.teams!.map((t) => whsRound(oneBallHandicap(r, g, t)))
+  return [Math.max(0, ha - hb), Math.max(0, hb - ha)]
+}
+
+/** Shots a player gets in a game. Head to head that is the difference from the lowest handicap in the match. */
+export function shotsIn(r: Round, g: GameConfig, pid: string): number {
+  const ph = phFor(r, g, pid)
+  const headToHead = g.type === 'match' || g.type === 'nassau' || (g.type === 'betterBall' && g.betterBallMode === 'match')
+  return headToHead ? ph - Math.min(...g.players.map((p) => phFor(r, g, p))) : ph
+}
+
+/** Place on a leaderboard, with a T when it's shared: 1, T2, T2, 4. */
+export function placeText(standings: Standing[], i: number): string {
+  const same = (s: Standing) => s.value === standings[i].value
+  return `${standings.filter(same).length > 1 ? 'T' : ''}${standings.findIndex(same) + 1}`
+}
+
+/** Formats where a team plays one ball and enters one score per hole. */
+export const ONE_BALL: GameConfig['type'][] = ['scramble', 'foursomes', 'greensomes']
+
+/**
+ * Handicap for a team playing one ball, before rounding (WHS Appendix C).
+ * Foursomes: half the pair's combined course handicaps. Greensomes: 60% of the lower plus 40% of the higher.
+ */
+export function oneBallHandicap(r: Round, g: GameConfig, team: string[]): number {
+  if (g.type === 'scramble') return scrambleHandicap(r, team)
+  const [low, high] = team.map((p) => courseHandicap(r.course, player(r, p))).sort((a, b) => a - b)
+  return g.type === 'greensomes' ? 0.6 * low + 0.4 * high : (low + high) * g.allowance
+}
+
+/** Two teams playing one ball each, hole by hole. The higher handicap gets the difference on the hardest holes. */
+function oneBallMatch(r: Round, g: GameConfig): GameResult {
+  const [ta, tb] = g.teams!
+  const shots = oneBallShots(r, g)
+  const holes: MatchHole[] = r.course.holes.map((h, i) => {
+    const [a, b] = [ta, tb].map((t, k) => {
+      const v = r.teamScores[teamKey(t)]?.[i]
+      return v == null ? null : v === 0 ? PICKUP : v - strokesOnHole(shots[k], h.si_m, NHOLES(r))
+    })
+    return { result: a === null || b === null ? null : a < b ? 1 : b < a ? -1 : 0 }
+  })
+  const st = matchStatus(inPlayOrder(r, ta[0], holes), teamName(r, ta), teamName(r, tb))
+  const money: Record<string, number> = {}
+  matchMoney(st, ta, tb, g.stake, money)
+  return {
+    game: g,
+    title: `${GAME_LABELS[g.type]} match`,
+    standings: [
+      { id: teamKey(ta), label: teamName(r, ta), value: st.up, display: st.up > 0 ? `${st.up} up` : st.up === 0 ? 'AS' : '' },
+      { id: teamKey(tb), label: teamName(r, tb), value: -st.up, display: st.up < 0 ? `${-st.up} up` : st.up === 0 ? 'AS' : '' },
+    ].sort((x, y) => y.value - x.value),
+    money,
+    holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : teamName(r, h.result > 0 ? ta : tb))),
+    note: `${st.text} · ${shots[0] ? `${teamName(r, ta)} get ${shots[0]}` : shots[1] ? `${teamName(r, tb)} get ${shots[1]}` : 'Level'}`,
+    match: st,
+  }
+}
+
 function scramble(r: Round, g: GameConfig): GameResult {
+  if (g.scrambleMode === 'match' && g.teams?.length === 2) return oneBallMatch(r, g)
   const teams = g.teams ?? []
   const standings: Standing[] = []
   const vals: Record<string, number> = {}
@@ -780,5 +855,8 @@ export function scoreGame(r: Round, g: GameConfig): GameResult {
       return wolf(r, g)
     case 'snake':
       return snake(r, g)
+    case 'foursomes':
+    case 'greensomes':
+      return oneBallMatch(r, g)
   }
 }

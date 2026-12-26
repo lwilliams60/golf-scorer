@@ -62,5 +62,5 @@ test('moves to a new version', async ({ page }) => {
   await page.locator('body').click({ position: { x: 4, y: 300 } })
   version++
   await back()
-  await expect(page, 'on Home').toHaveTitle('v4')
+  await expect(page, 'on a screen with nothing half done').toHaveTitle('v4')
 })
