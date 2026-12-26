@@ -231,8 +231,10 @@ function Scorecard({
   const needs = group.players.includes(me) ? holeNeeds(round, me, hole) : []
   const ask = () => {
     setAsked(true)
+    // People who turn off motion on their phone get there straight away.
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
     // After the marks are drawn.
-    requestAnimationFrame(() => sheet.current?.querySelector('.need')?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
+    requestAnimationFrame(() => sheet.current?.querySelector('.need')?.scrollIntoView({ block: 'center', behavior }))
   }
   /** Moves on only when this hole is complete. */
   const leave = (then: () => void) => (needs.length ? ask() : then())

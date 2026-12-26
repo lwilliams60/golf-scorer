@@ -135,7 +135,8 @@ export const test = base.extend<{ phone: Phone; pair: Pair }>({
   pair: async ({ browser, phone, contextOptions }, run, info) => {
     const errors: string[] = []
     const open = async (top: number, bottom: number) => {
-      const context = await browser.newContext({ ...contextOptions, viewport: { width: phone.width, height: phone.height }, hasTouch: true })
+      // With motion off, nothing is still scrolling while the screen is measured.
+      const context = await browser.newContext({ ...contextOptions, viewport: { width: phone.width, height: phone.height }, hasTouch: true, reducedMotion: 'reduce' })
       // Nothing outside this computer is needed, and a slow reply must not change the result.
       await context.route(/fonts\.g|\/api\//, (r) => r.abort())
       await context.route(/server\.test/, (r) =>
