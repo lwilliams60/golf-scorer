@@ -772,7 +772,7 @@ function Payments({ round, totals, final }: { round: Round; totals: Record<strin
           Share results
         </button>
       )}
-      {!final && <p className="muted small">Match bets, stroke play and scramble pay out once those games finish. Pots pay out once everyone has finished that part. Money per point updates live.</p>}
+      {!final && <p className="muted small">Matches, pots, stroke play and scramble pay out once they are finished. Money per point or skin updates live.</p>}
     </section>
   )
 }

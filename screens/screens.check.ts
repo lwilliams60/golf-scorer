@@ -122,6 +122,22 @@ test('round', async ({ pair }) => {
   await pair.check('Groups')
 })
 
+test('a bet on every game', async ({ pair }) => {
+  await newPlayer(pair)
+  await pair.both(async (p) => {
+    await p.goto(`${APP}#create`)
+    const games = await p.locator('.game').all()
+    for (const game of games) {
+      await game.getByRole('checkbox').check()
+      await expect(game.getByLabel(/£/)).toHaveCount(0)
+      await game.getByRole('button', { name: 'Add a bet' }).click()
+      await game.getByLabel(/£/).last().fill('5')
+    }
+    await expect(p.locator('.bets')).toHaveCount(10)
+  })
+  await pair.check('A bet on every game')
+})
+
 test('each hole is completed before the next', async ({ pair }) => {
   await newRound(pair)
   await pair.both(async (p) => {

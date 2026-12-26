@@ -91,6 +91,66 @@ describe('pots', () => {
   })
 })
 
+describe('pots in the other games', () => {
+  const ids = ['a', 'b', 'c', 'd']
+  const ps = ids.map((id) => mkPlayer(id, 0, 'Silver'))
+  const pot = (overall: number, front = 0, back = 0) => ({ front, back, overall })
+  const play = (game: GameConfig, scores: Record<string, (number | null)[]>, set?: (r: Round) => void) => {
+    const r = mkRound(ps, [{ ...game, gross: true }], scores)
+    set?.(r)
+    return scoreGame(r, r.games[0])
+  }
+  const sum = (m: Record<string, number>) => Object.values(m).reduce((x, y) => x + y, 0)
+  /** Par everywhere, except the holes given. */
+  const card = (over: Record<number, number> = {}) => PARS.map((p, i) => p + (over[i + 1] ?? 0))
+
+  it('shares a skins pot out by skins won', () => {
+    // a takes hole 1. b takes hole 4 with two carried, so three skins.
+    const game = g('skins', ids, { pots: pot(10) })
+    const res = play(game, { a: card({ 1: -1 }), b: card({ 4: -1 }), c: card(), d: card() })
+    expect(res.money).toEqual({ a: 0, b: 20, c: -10, d: -10 })
+    expect(res.note).toBe('14 skins not won · Pot: £40, £10 a skin')
+    const early = play(game, { a: card({ 1: -1 }).map((v, i) => (i < 9 ? v : null)), b: card(), c: card(), d: card() })
+    expect(early.money).toEqual({})
+    expect(early.note).toContain('Pot: £40 to play for')
+    expect(play(game, { a: card(), b: card(), c: card(), d: card() }).money).toEqual({})
+  })
+  it('gives a Wolf pot to the most points, once every hole is in', () => {
+    const game = g('wolf', ids, { pots: pot(10) })
+    const lone = (n: number) => (r: Round) => (r.wolf.wolf = PARS.map((_, i) => (i < n ? { partner: null } : null)) as never)
+    const scores = { a: card({ 1: -1 }), b: card(), c: card(), d: card() }
+    expect(play(game, scores, lone(18)).money).toEqual({ a: 30, b: -10, c: -10, d: -10 })
+    const early = play(game, scores, lone(17))
+    expect(early.money).toEqual({})
+    expect(early.note).toMatch(/is Wolf next · Pot: £40 to play for/)
+  })
+  it('gives a Six Point pot to the most points', () => {
+    const res = play(g('sixPoint', ['a', 'b', 'c'], { pots: pot(10) }), { a: card({ 1: -1 }), b: card(), c: card() })
+    expect(res.money).toEqual({ a: 20, b: -10, c: -10 })
+    expect(res.note).toBe('Pot: a wins £30')
+  })
+  it('shares a pairs pot between the winning pair', () => {
+    const teams = [['a', 'b'], ['c', 'd']]
+    const res = play(g('betterBall', ids, { teams, pots: pot(10, 5, 5) }), { a: card({ 1: -1 }), b: card(), c: card(), d: card({ 10: -1, 11: -1 }) })
+    // Front to a and b, back and overall to c and d.
+    expect(res.money).toEqual({ a: -10, b: -10, c: 10, d: 10 })
+    expect(res.note).toBe('Front 9: a & b win £20 · Back 9: c & d win £20 · Overall: c & d win £40')
+  })
+  it('plays a pairs match as three bets', () => {
+    const teams = [['a', 'b'], ['c', 'd']]
+    const res = play(g('betterBall', ids, { teams, betterBallMode: 'match', pots: pot(10, 5, 5) }), { a: card({ 1: -1 }), b: card(), c: card(), d: card({ 10: -1 }) })
+    // Front to a and b, back to c and d, overall halved.
+    expect(res.money).toEqual({ a: 0, b: 0, c: 0, d: 0 })
+    expect(res.note).toBe('Front 9: a & b wins 1 up · Back 9: c & d wins 1 up · Overall: Match halved')
+  })
+  it('shares a scramble pot between the winning team, even when teams differ in size', () => {
+    const teams = [['a', 'b', 'c'], ['d']]
+    const res = play(g('scramble', ids, { teams, pots: pot(9) }), {}, (r) => (r.teamScores = { 'a+b+c': card({ 1: -1 }), d: card() }))
+    expect(res.money).toEqual({ a: 3, b: 3, c: 3, d: -9 })
+    expect(sum(res.money)).toBe(0)
+  })
+})
+
 describe('handicaps', () => {
   it('works out WHS course handicap from slope and rating', () => {
     expect(courseHandicap(course, mkPlayer('a', 18, 'Purple'))).toBe(19) // 18×122/113 − 0.7 = 18.73

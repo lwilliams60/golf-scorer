@@ -101,7 +101,7 @@ export interface GameConfig {
   exact?: boolean
   /** Money per point / skin / bet / stroke. 0 = no money. */
   stake: number
-  /** Stroke play and Stableford: a pot for the best score instead of money per stroke or point. The stake is then 0. */
+  /** What each player puts in a pot for the best score, instead of money per stroke, point or skin. The stake is then 0. */
   pots?: Pots
   gross?: boolean
   /** Snake: amount added per three-putt. */

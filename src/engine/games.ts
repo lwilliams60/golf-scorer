@@ -127,48 +127,73 @@ export const hasMoney = (g: GameConfig) => g.stake > 0 || (g.snakeGrowth ?? 0) >
 
 const pounds = (n: number) => `£${n.toFixed(2).replace(/\.00$/, '')}`
 
+/** A player, or a team, playing for a pot. */
+interface Side {
+  label: string
+  members: string[]
+}
+
+const soloSides = (r: Round, ids: string[]): Side[] => ids.map((p) => ({ label: name(r, p), members: [p] }))
+
 /**
- * Pots for the best front 9, back 9 and round. Everyone puts in the same and the best score takes it all; a tie splits it.
- * A pot is only won once every player has finished that part. `scoreOn` gives a hole's score, higher being better:
- * null when it isn't entered, -Infinity when that player can no longer win.
+ * One pot. Every player puts in `each` and the best score takes it all; a tie splits it evenly between the winning players.
+ * `totals` is a score per side, higher being better, or -Infinity for a side that can't win. It is null until everyone has finished.
  */
-function potMoney(r: Round, players: string[], pots: Pots, scoreOn: (pid: string, i: number) => number | null) {
+function takePot(label: string, each: number, sides: Side[], totals: number[] | null) {
+  const money: Record<string, number> = {}
+  const everyone = sides.flatMap((s) => s.members)
+  const pot = pounds(each * everyone.length)
+  if (!totals) return { money, line: `${label}: ${pot} to play for` }
+  const best = Math.max(...totals)
+  const winners = sides.filter((_, k) => totals[k] === best)
+  if (best === -PICKUP || winners.length === sides.length) return { money, line: `${label}: ${best === -PICKUP ? 'nobody finished' : 'all tied'}, money back` }
+  const paid = winners.flatMap((s) => s.members)
+  for (const p of everyone) money[p] = (paid.includes(p) ? (each * everyone.length) / paid.length : 0) - each
+  return { money, line: `${label}: ${winners.map((s) => s.label).join(' & ')} ${winners.length > 1 ? 'split' : winners[0].members.length > 1 ? 'win' : 'wins'} ${pot}` }
+}
+
+function addMoney(to: Record<string, number>, more: Record<string, number>) {
+  for (const [p, v] of Object.entries(more)) to[p] = (to[p] ?? 0) + v
+}
+
+/** The front 9, back 9 and whole round, as [label, amount, first hole, hole after the last]. */
+const potParts = (r: Round, pots: Pots): [string, number, number, number][] => {
   const n = NHOLES(r)
   const half = Math.floor(n / 2)
-  const parts: [string, number, number, number][] = [
+  return [
     ['Front 9', pots.front, 0, half],
     ['Back 9', pots.back, half, n],
     ['Overall', pots.overall, 0, n],
   ]
+}
+
+/**
+ * Pots for the best front 9, back 9 and round, each won once every side has finished that part.
+ * `scoreOn` gives a side's score on a hole, higher being better: null when it isn't entered, -Infinity when that side can no longer win.
+ */
+function potMoney(r: Round, sides: Side[], pots: Pots, scoreOn: (side: Side, i: number) => number | null) {
   const money: Record<string, number> = {}
   const lines: string[] = []
-  for (const [label, each, from, to] of parts) {
-    if (!each || players.length < 2) continue
-    const pot = pounds(each * players.length)
-    const totals = players.map((p) => {
+  for (const [label, each, from, to] of potParts(r, pots)) {
+    if (!each || sides.length < 2) continue
+    const totals = sides.map((s) => {
       let sum = 0
       for (let i = from; i < to; i++) {
-        const v = scoreOn(p, i)
+        const v = scoreOn(s, i)
         if (v === null) return null
         sum += v
       }
       return sum
     })
-    if (totals.some((t) => t === null)) {
-      lines.push(`${label}: ${pot} to play for`)
-      continue
-    }
-    const best = Math.max(...(totals as number[]))
-    const winners = players.filter((_, k) => totals[k] === best)
-    if (best === -PICKUP || winners.length === players.length) {
-      lines.push(`${label}: ${best === -PICKUP ? 'nobody finished' : 'all tied'}, money back`)
-      continue
-    }
-    for (const p of players) money[p] = (money[p] ?? 0) - each + (winners.includes(p) ? (each * players.length) / winners.length : 0)
-    lines.push(`${label}: ${winners.map((p) => name(r, p)).join(' & ')} ${winners.length > 1 ? 'split' : 'wins'} ${pot}`)
+    const won = takePot(label, each, sides, totals.some((t) => t === null) ? null : (totals as number[]))
+    addMoney(money, won.money)
+    lines.push(won.line)
   }
   return { money, note: lines.join(' · ') || undefined }
 }
+
+/** Notes on one line, leaving out the empty ones. */
+const joinNotes = (...notes: (string | undefined | false | null)[]) => notes.filter(Boolean).join(' · ') || undefined
 
 // ---------- Stroke play ----------
 function strokePlay(r: Round, g: GameConfig): GameResult {
@@ -206,7 +231,7 @@ function strokePlay(r: Round, g: GameConfig): GameResult {
   }
   if (g.pots) {
     const phs = Object.fromEntries(g.players.map((p) => [p, phFor(r, g, p)]))
-    const won = potMoney(r, g.players, g.pots, (p, i) => {
+    const won = potMoney(r, soloSides(r, g.players), g.pots, ({ members: [p] }, i) => {
       const v = netScore(r, p, i, phs[p])
       return v === null ? null : -v
     })
@@ -236,7 +261,7 @@ function stableford(r: Round, g: GameConfig): GameResult {
   }
   if (g.pots) {
     const phs = Object.fromEntries(g.players.map((p) => [p, phFor(r, g, p)]))
-    const won = potMoney(r, g.players, g.pots, (p, i) => stablefordPoints(r, p, i, phs[p]))
+    const won = potMoney(r, soloSides(r, g.players), g.pots, ({ members: [p] }, i) => stablefordPoints(r, p, i, phs[p]))
     return { game: g, title: GAME_LABELS.stableford, standings: sortStandings(standings, false), holeNotes: [], ...won }
   }
   return { game: g, title: GAME_LABELS.stableford, standings: sortStandings(standings, false), money: g.stake ? pairwiseMoney(pts, g.stake) : {}, holeNotes: [] }
@@ -387,6 +412,14 @@ function betterBall(r: Round, g: GameConfig): GameResult {
     const st = matchStatus(holes, teamName(r, ta), teamName(r, tb))
     const money: Record<string, number> = {}
     matchMoney(st, ta, tb, g.stake, money)
+    const lines: string[] = []
+    if (g.pots)
+      for (const [label, each, from, to] of potParts(r, g.pots)) {
+        if (!each) continue
+        const part = matchStatus(holes.slice(from, to), teamName(r, ta), teamName(r, tb))
+        matchMoney(part, ta, tb, each, money)
+        lines.push(`${label}: ${part.text}`)
+      }
     return {
       game: g,
       title: `${GAME_LABELS.betterBall} match`,
@@ -396,7 +429,7 @@ function betterBall(r: Round, g: GameConfig): GameResult {
       ].sort((x, y) => y.value - x.value),
       money,
       holeNotes: holes.map((h) => (h.result === null ? null : h.result === 0 ? 'Halved' : h.result > 0 ? teamName(r, ta) : teamName(r, tb))),
-      note: st.text,
+      note: lines.join(' · ') || st.text,
     }
   }
   const pts: Record<string, number> = {}
@@ -423,19 +456,43 @@ function betterBall(r: Round, g: GameConfig): GameResult {
     standings: sortStandings(standings, false),
     money: g.stake ? pairwiseMoney(pts, g.stake, members) : {},
     holeNotes: [],
+    ...(g.pots &&
+      potMoney(
+        r,
+        teams.map((t) => ({ label: teamName(r, t), members: t })),
+        g.pots,
+        ({ members: t }, i) => {
+          const ps = t.map((p) => stablefordPoints(r, p, i, phFor(r, g, p)))
+          return ps.some((x) => x === null) ? null : Math.max(...(ps as number[]))
+        },
+      )),
   }
 }
 
 // ---------- Skins ----------
+/** Everyone puts in the same, and the pot is shared out by skins won once the round is finished. */
+function skinsPot(each: number, won: Record<string, number>, done: boolean) {
+  const ids = Object.keys(won)
+  const total = Object.values(won).reduce((a, b) => a + b, 0)
+  const pot = each * ids.length
+  const money: Record<string, number> = {}
+  if (!done) return { money, line: `Pot: ${pounds(pot)} to play for` }
+  if (!total) return { money, line: 'Pot: no skins won, money back' }
+  for (const p of ids) money[p] = (pot * won[p]) / total - each
+  return { money, line: `Pot: ${pounds(pot)}, ${pounds(pot / total)} a skin` }
+}
+
 function skins(r: Round, g: GameConfig): GameResult {
   const won: Record<string, number> = Object.fromEntries(g.players.map((p) => [p, 0]))
   const notes: (string | null)[] = []
   let carry = 0
+  let done = true
   const phs = Object.fromEntries(g.players.map((p) => [p, phFor(r, g, p)]))
   for (let i = 0; i < NHOLES(r); i++) {
     const nets = g.players.map((p) => netScore(r, p, i, phs[p]))
     if (nets.some((x) => x === null)) {
       notes.push(null)
+      done = false
       continue
     }
     const vals = nets as number[]
@@ -452,13 +509,14 @@ function skins(r: Round, g: GameConfig): GameResult {
     }
   }
   const standings = g.players.map((p) => ({ id: p, label: name(r, p), value: won[p], display: `${won[p]}` }))
+  const pot = g.pots?.overall && g.players.length > 1 ? skinsPot(g.pots.overall, won, done) : null
   return {
     game: g,
     title: GAME_LABELS.skins,
     standings: sortStandings(standings, false),
-    money: g.stake ? pairwiseMoney(won, g.stake) : {},
+    money: pot ? pot.money : g.stake ? pairwiseMoney(won, g.stake) : {},
     holeNotes: notes,
-    note: carry ? `${carry} skin${carry > 1 ? 's' : ''} carrying over` : undefined,
+    note: joinNotes(carry > 0 && (done ? `${carry} skin${carry > 1 ? 's' : ''} not won` : `${carry} skin${carry > 1 ? 's' : ''} carrying over`), pot?.line),
   }
 }
 
@@ -513,7 +571,18 @@ function scramble(r: Round, g: GameConfig): GameResult {
       for (const m of members[a]) money[m] = (money[m] ?? 0) + rank * g.stake
     }
   }
-  return { game: g, title: GAME_LABELS.scramble, standings: sortStandings(standings, true), money, holeNotes: [], note: 'Team handicap is applied pro rata to holes played' }
+  const pot =
+    g.pots?.overall && teams.length > 1
+      ? takePot('Pot', g.pots.overall, teams.map((t) => ({ label: teamName(r, t), members: t })), allDone ? teams.map((t) => vals[teamKey(t)]) : null)
+      : null
+  return {
+    game: g,
+    title: GAME_LABELS.scramble,
+    standings: sortStandings(standings, true),
+    money: pot ? pot.money : money,
+    holeNotes: [],
+    note: joinNotes(pot?.line, !allDone && 'Team handicap is applied pro rata to holes played'),
+  }
 }
 
 // ---------- Six Point ----------
@@ -554,7 +623,8 @@ function sixPoint(r: Round, g: GameConfig): GameResult {
     notes.push(ids.map((p, k) => `${name(r, p)} ${pts[k]}`).join(', '))
   }
   const standings = ids.map((p) => ({ id: p, label: name(r, p), value: totals[p], display: `${totals[p]}` }))
-  return { game: g, title: GAME_LABELS.sixPoint, standings: sortStandings(standings, false), money: g.stake ? pairwiseMoney(totals, g.stake) : {}, holeNotes: notes }
+  const pot = g.pots?.overall ? takePot('Pot', g.pots.overall, soloSides(r, ids), notes.includes(null) ? null : ids.map((p) => totals[p])) : null
+  return { game: g, title: GAME_LABELS.sixPoint, standings: sortStandings(standings, false), money: pot ? pot.money : g.stake ? pairwiseMoney(totals, g.stake) : {}, holeNotes: notes, note: pot?.line }
 }
 
 // ---------- Wolf ----------
@@ -607,13 +677,14 @@ function wolf(r: Round, g: GameConfig): GameResult {
     }
   }
   const standings = order.map((p) => ({ id: p, label: name(r, p), value: pts[p], display: `${pts[p]}` }))
+  const pot = g.pots?.overall ? takePot('Pot', g.pots.overall, soloSides(r, order), nextWolf ? null : order.map((p) => pts[p])) : null
   return {
     game: g,
     title: GAME_LABELS.wolf,
     standings: sortStandings(standings, false),
-    money: g.stake ? pairwiseMoney(pts, g.stake) : {},
+    money: pot ? pot.money : g.stake ? pairwiseMoney(pts, g.stake) : {},
     holeNotes: notes,
-    note: nextWolf ? `${name(r, nextWolf)} is Wolf next` : undefined,
+    note: joinNotes(nextWolf && `${name(r, nextWolf)} is Wolf next`, pot?.line),
   }
 }
 
