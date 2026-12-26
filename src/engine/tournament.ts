@@ -1,6 +1,6 @@
 import { gross, scoreGame, stablefordPoints } from './games'
 import { holePar, holeSI, playingHandicap, strokesOnHole } from './handicap'
-import type { GameConfig, Gender, Round } from './types'
+import type { GameConfig, Gender, Prizes, Round } from './types'
 
 /**
  * A tournament is one or more rounds, on one day or several, with one running score.
@@ -70,6 +70,7 @@ export interface TRound {
   /** Share of handicap used, 0 to 1. Teams and singles only. */
   allowance?: number
   groups: TGroup[]
+  prizes?: Prizes
   created: number
 }
 

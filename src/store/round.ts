@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Clip, ClipReactions, Course, GameConfig, HoleStats, Player, Reaction, Round, WolfChoice } from '../engine/types'
+import type { Clip, ClipReactions, ContestType, Course, GameConfig, HoleStats, Player, Prizes, Reaction, Round, WolfChoice } from '../engine/types'
 import { backend, keepCopy, localBackend, Refused, type Entries } from './backend'
 import { expandGames, placeGroups, type GameTemplate } from '../engine/groups'
 
@@ -14,6 +14,7 @@ export interface Setup {
   templates?: GameTemplate[]
   /** Code of the tournament this round is part of. */
   tournament?: string
+  prizes?: Prizes
 }
 
 export type StoredPlayer = Player & {
@@ -34,6 +35,8 @@ export const key = {
   scorer: (gid: string) => `scorer|${gid}`,
   /** Players for a match play or Nassau game, picked by the organiser after people have joined. */
   pair: (type: string) => `pair|${type}`,
+  /** How far, for a nearest the pin or longest drive prize. */
+  distance: (type: ContestType, pid: string, i: number) => `far|${type}|${pid}|${i}`,
   clip: (id: string) => `clip|${id}`,
   reaction: (clipId: string, pid: string) => `react|${clipId}|${pid}`,
 }
@@ -48,6 +51,7 @@ export function assemble(code: string, e: Entries): Round | null {
   const wolf: Round['wolf'] = {}
   const scorers: Record<string, string | null> = {}
   const pairs: Record<string, [string, string]> = {}
+  const distances: NonNullable<Round['distances']> = {}
   const clips: Clip[] = []
   const reactions: Record<string, ClipReactions> = {}
   const n = setup.course.holes.length
@@ -65,6 +69,7 @@ export function assemble(code: string, e: Entries): Round | null {
     else if (kind === 'w') arr(wolf, a, null as WolfChoice | null)[i] = v as WolfChoice | null
     else if (kind === 'scorer') scorers[a] = v as string | null
     else if (kind === 'pair') pairs[a] = v as [string, string]
+    else if (kind === 'far') arr((distances[a as ContestType] ??= {}), b, null as number | null)[Number(k.split('|')[3])] = v as number | null
     // A removed clip is kept as null so every phone hears about it.
     else if (kind === 'clip' && v) clips.push(v as Clip)
     else if (kind === 'react' && v) {
@@ -100,6 +105,7 @@ export function assemble(code: string, e: Entries): Round | null {
     pairsToPick,
     updatedAt: Date.now(),
     ...(setup.tournament ? { tournament: setup.tournament } : {}),
+    ...(setup.prizes ? { prizes: setup.prizes, distances } : {}),
   }
 }
 

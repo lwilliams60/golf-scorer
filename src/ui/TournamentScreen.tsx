@@ -9,6 +9,7 @@ import { key, writeMany, type StoredPlayer } from '../store/round'
 import { currentRound, datesText, dayText, hasStarted, tkey, useRounds, useTournament, type Tournament } from '../store/tournament'
 import { ClipViewer } from './ClipViewer'
 import { MatchRows } from './MatchRows'
+import { PrizeRows } from './Prizes'
 import { PlayerCard } from './PlayerCard'
 import { TournamentForm } from './TournamentForm'
 import { TournamentPlayers } from './TournamentPlayers'
@@ -265,6 +266,7 @@ function Scores({
                 Open my scorecard
               </button>
             )}
+            {round && <PrizeRows round={round} />}
             <details>
               <summary>Groups{shotgun ? ' and starting holes' : ''}</summary>
               <ol className="glist">

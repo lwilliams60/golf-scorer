@@ -6,6 +6,7 @@ import { currentWolf, GAME_LABELS, hasMoney, oneBallShots, placeText, shotsIn, s
 import { moneyTotals, roundResults, settle } from '../engine/settle'
 import { ShareCards } from './ShareCards'
 import { cupMatches, matchLines } from '../engine/tournament'
+import { PrizeEntry, PrizeRows } from './Prizes'
 import { MatchRows } from './MatchRows'
 import { canOpen, holeNeeds, missingScores, oneBallTeams, teamsOnly, type NeedKind } from '../engine/finish'
 import type { ApproachBand, ApproachResult, HoleStats, Clip, Player, PuttBand, Round, TeeResult, WolfChoice } from '../engine/types'
@@ -457,6 +458,7 @@ function Scorecard({
             </button>
           </div>
         )}
+        <PrizeEntry round={round} hole={hole} group={group.players} me={me} set={set} />
         <SendingList round={round} />
         {at < 2 && <p className="muted small">Couldn't finish a hole? Tap the score again to mark P/U (picked up).</p>}
         {scorer && scorer !== me && <p className="muted small">{byId(scorer).name} is scoring for this group. You can still log your own shots below.</p>}
@@ -737,6 +739,12 @@ function Board({ round, me, onSummary, onSettle, onPlayer, onOpen }: { round: Ro
           </section>
         )
       })}
+      {round.prizes && (
+        <section className="result">
+          <h3>Prizes</h3>
+          <PrizeRows round={round} />
+        </section>
+      )}
       {round.games.some(hasMoney) && (
         <button className="primary block" onClick={onSettle}>
           Settle up

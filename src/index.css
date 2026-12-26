@@ -875,3 +875,25 @@ button.pod { cursor: pointer; }
 .pickbar { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 4; display: flex; align-items: center; gap: 16px; margin-top: 12px; padding: 6px 18px; border-radius: 20px; background: var(--accent); color: #fff; font-size: 15px; }
 .pickbar span { flex: 1; min-width: 0; }
 .pickbar .link { min-height: 44px; color: #fff; font-weight: 600; white-space: nowrap; }
+
+/* Nearest the pin and longest drive */
+.holepick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.holepick button { display: grid; place-content: center; min-height: 48px; padding: 4px 0; border: 0; border-radius: 14px; background: var(--card-2); color: inherit; font-weight: 600; text-align: center; cursor: pointer; }
+.holepick small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.holepick .on { background: var(--accent); color: var(--accent-ink); }
+.holepick .on small { color: inherit; }
+.prizes h4 { margin: 14px 0 2px; font-size: 15px; }
+.prizes ul { list-style: none; margin: 0; padding: 0; }
+.prizes li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.prizes li:first-child { border-top: 0; }
+.prizes li strong { overflow-wrap: anywhere; }
+.prize { margin: 12px 0; padding: 14px; border-radius: 20px; background: var(--card-2); }
+.prize p { margin: 2px 0 10px; }
+.prize p.small { margin: 10px 0 0; }
+.prize form { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto; gap: 8px; }
+.prize .dist { position: relative; }
+.prize .dist input { padding-right: 38px; }
+.prize .dist .muted { position: absolute; top: 14px; right: 12px; font-size: 14px; pointer-events: none; }
+.prize .primary { min-height: 48px; padding: 0 16px; border-radius: 16px; }
+.prize .entered { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.prize .entered .link { min-height: 44px; }

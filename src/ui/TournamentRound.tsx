@@ -4,11 +4,13 @@ import {
   drawGroups, drawMatches, FORMATS, GROUP, groupSizes, matchPlaces, placedGroups, placedMatches, reorder, shotgun, sideSize, toPlaces,
   type Format, type Places, type TRound,
 } from '../engine/tournament'
-import type { Course, Round } from '../engine/types'
+import type { Course, Prizes, Round } from '../engine/types'
+import { CONTESTS, usualHoles } from '../engine/contests'
 import { hasStarted, mostUsedTee, removeRound, saveRound, type Tournament } from '../store/tournament'
 import { today } from '../today'
 import { CourseEditor } from './CourseEditor'
 import { CoursePicker, CourseReview } from './CoursePicker'
+import { PrizePicker } from './Prizes'
 import { GroupBoard } from './GroupBoard'
 
 /** Adds a round to a tournament or changes one: format, course, then who plays who and where they start. */
@@ -32,6 +34,7 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
   const [spread, setSpread] = useState(before?.tr.groups.some((g) => g.start > 0) ?? false)
   /** Start holes the organiser chose, over the ones worked out. */
   const [picked, setPicked] = useState<Record<number, number>>(() => (spread ? Object.fromEntries(before!.tr.groups.map((g, k) => [k, g.start])) : {}))
+  const [prizes, setPrizes] = useState<Prizes>(before?.tr.prizes ?? {})
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState(false)
 
@@ -39,6 +42,8 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
     setCourses((cs) => [c, ...cs.filter((x) => x.id !== c.id)])
     setCourse(c)
     setTee(c.tees[0]?.name ?? '')
+    // The holes belong to the course, so start again from its usual ones.
+    setPrizes((was) => Object.fromEntries(CONTESTS.filter(({ id }) => was[id]).map(({ id }) => [id, usualHoles(c, id)])))
   }
   function chooseFormat(f: Format) {
     // The same people stay in the same groups. Pairs sit in a different order from singles.
@@ -81,7 +86,9 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
   const { matches, short } = cup ? placedMatches(places, format) : { matches: undefined, short: 0 }
   const groups = placedGroups(places, starts)
   const allowanceOk = cup || (/^\d{1,3}$/.test(allowance.trim()) && Number(allowance) <= 100)
-  const ready = Boolean(course && date && groups.length && !short && allowanceOk && (!cup || matches!.length))
+  const chosen: Prizes = Object.fromEntries(Object.entries(prizes).filter(([, h]) => h))
+  const prizesOk = Object.values(chosen).every((h) => h.length)
+  const ready = Boolean(prizesOk && course && date && groups.length && !short && allowanceOk && (!cup || matches!.length))
   const draw = (p: Places) => {
     setPlaces(p)
     // Everyone's place has changed, so go back to holes spread evenly.
@@ -95,7 +102,7 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
   async function save() {
     if (!course || !ready) return
     setBusy(true)
-    await saveRound(t, { date, course, tee, groups, ...(cup ? { format, matches } : { allowance: Number(allowance) / 100 }) }, before)
+    await saveRound(t, { date, course, tee, groups, ...(Object.keys(chosen).length ? { prizes: chosen } : {}), ...(cup ? { format, matches } : { allowance: Number(allowance) / 100 }) }, before)
     onDone()
   }
 
@@ -203,6 +210,10 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
           </p>
         )}
         {short > 0 && <p className="warn small">{short === 1 ? 'One match is' : `${short} matches are`} missing a player. Fill the empty places, or take the others out.</p>}
+        <h2>
+          Prizes <span className="muted small">optional</span>
+        </h2>
+        <PrizePicker course={course} value={prizes} onChange={setPrizes} />
         {!course && <p className="muted small">Choose a course to save the round.</p>}
         <button className="primary block" disabled={!ready || busy} onClick={save}>
           {busy ? 'Saving…' : before ? 'Save changes' : 'Add round'}

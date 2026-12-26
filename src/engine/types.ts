@@ -141,6 +141,10 @@ export type Reaction = 'love' | 'funny'
 /** Player ids who gave each reaction to a clip. */
 export type ClipReactions = Record<Reaction, string[]>
 
+export type ContestType = 'nearestPin' | 'longestDrive'
+/** Holes each prize is on, from 0. */
+export type Prizes = Partial<Record<ContestType, number[]>>
+
 export interface Round {
   id: string
   code: string
@@ -160,6 +164,9 @@ export interface Round {
   updatedAt: number
   /** Code of the tournament this round is part of. */
   tournament?: string
+  prizes?: Prizes
+  /** Distances for the prizes, by player and hole. Feet for nearest the pin, yards for longest drive. */
+  distances?: Partial<Record<ContestType, Scores>>
   /** Newest first. */
   clips?: Clip[]
   reactions?: Record<string, ClipReactions>
