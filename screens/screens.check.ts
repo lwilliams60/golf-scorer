@@ -27,8 +27,11 @@ async function newRound(pair: Pair, pots = false) {
     await p.getByText('+ Add player').click()
     await p.getByLabel('Name', { exact: true }).last().fill('Grace')
     await p.getByPlaceholder('14.2').last().fill('25')
+    // Nothing is picked for you.
+    await expect(p.locator('.game input:checked')).toHaveCount(0)
+    const game = p.locator('.game').filter({ hasText: 'Stableford' }).first()
+    await game.getByRole('checkbox').check()
     if (pots) {
-      const game = p.locator('.game').filter({ hasText: 'Stableford' }).first()
       await expect(game.getByLabel(/£/)).toHaveCount(0)
       await game.getByRole('button', { name: 'Add a bet' }).click()
       await game.getByLabel('How it pays').selectOption('nines')

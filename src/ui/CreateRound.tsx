@@ -121,7 +121,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
   const [rulesOpen, setRulesOpen] = useState<GameType | null>(null)
   const [games, setGames] = useState<Record<string, GameOpt>>(() =>
     Object.fromEntries(
-      FIELD_GAMES.map((t) => [t, { on: t === 'stableford', betting: false, front: '', back: '', stake: '', allowance: String(Math.round(DEFAULT_ALLOWANCE[t] * 100)), mode: 'stableford' }]),
+      FIELD_GAMES.map((t) => [t, { on: false, betting: false, front: '', back: '', stake: '', allowance: String(Math.round(DEFAULT_ALLOWANCE[t] * 100)), mode: 'stableford' }]),
     ),
   )
   const [busy, setBusy] = useState(false)
@@ -317,6 +317,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
         <p className="muted small">Groups: {groupSizes.map((s, i) => `G${groupIds[i]} (${s})`).join(', ')}</p>
 
         <h2>Games</h2>
+        <p className="muted small">Pick one or more, or none to just keep score.</p>
         {FIELD_GAMES.map((t) => {
           const o = games[t]
           const bet = betFor(t)
