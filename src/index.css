@@ -125,6 +125,7 @@ main .link { color: var(--accent); }
 .game.on { border-color: var(--accent); }
 .game p { margin: 0 0 6px 32px; }
 .opts { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 32px; }
+.opts .wide { flex: 1 1 100%; margin: 0; }
 .opts label { display: grid; gap: 4px; font-size: 0.8rem; color: var(--muted); flex: 1 1 110px; }
 .tabs { display: flex; gap: 4px; padding: 5px; border-radius: 20px; background: var(--card); }
 .tabs button { flex: 1 1 auto; border: 0; background: none; padding: 0 4px; font-size: 14.5px; white-space: nowrap; min-height: 44px; border-radius: 16px; font-weight: 500; color: var(--muted); cursor: pointer; }
@@ -233,6 +234,12 @@ main .link { color: var(--accent); }
 .chips.four .chip { padding: 0; white-space: nowrap; }
 .chip.on { background: var(--accent); color: var(--accent-ink); }
 .puttrow { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+/* Still to fill in before the next hole. */
+.chipgroup.need .sechead strong, .puttrow.need > strong, .prow-score.need strong { color: var(--bad); }
+.chipgroup.need .sechead span { font-size: 0; }
+.chipgroup.need .sechead span::after { content: 'Needed'; font-size: 12px; font-weight: 700; color: var(--bad); }
+.chipgroup.need .chip, .puttrow.need .chip, .prow-score.need .stepper button { background: var(--down-soft); }
+.needs { margin: 16px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--down-soft); color: var(--down-ink); font-size: 14px; font-weight: 500; }
 .puttrow .chips { margin: 0; }
 .puttrow .chip { width: 52px; padding: 0; font-size: 16px; }
 .worked { background: var(--card-2); border-radius: 16px; padding: 12px 14px; margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }

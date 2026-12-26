@@ -42,6 +42,55 @@ const g = (type: GameConfig['type'], players: string[], extra: Partial<GameConfi
 /** Par for the men's card at Newbury & Crookham. */
 const PARS = course.holes.map((h) => h.par_m)
 
+describe('pots', () => {
+  // Scratch off Silver, scored gross, so the totals are easy to follow.
+  const ps = ['a', 'b', 'c'].map((id) => mkPlayer(id, 0))
+  const ids = ['a', 'b', 'c']
+  const card = (front: number, back: number) => PARS.map((p, i) => p + (i === 0 ? front : i === 9 ? back : 0))
+  const play = (type: 'stroke' | 'stableford', pots: GameConfig['pots'], scores: Record<string, (number | null)[]>) => {
+    const r = mkRound(ps, [g(type, ids, { pots, gross: true })], scores)
+    return scoreGame(r, r.games[0])
+  }
+
+  it('gives the whole pot to the best 18 holes', () => {
+    const res = play('stroke', { front: 0, back: 0, overall: 10 }, { a: card(1, 0), b: card(2, 0), c: card(0, 3) })
+    expect(res.money).toEqual({ a: 20, b: -10, c: -10 })
+    expect(res.note).toBe('Overall: a wins £30')
+  })
+  it('settles front 9, back 9 and overall on their own', () => {
+    const res = play('stroke', { front: 5, back: 5, overall: 10 }, { a: card(1, 1), b: card(0, 3), c: card(4, 0) })
+    // Front to b, back to c, overall to a.
+    expect(res.money).toEqual({ a: -5 - 5 + 20, b: 10 - 5 - 10, c: -5 + 10 - 10 })
+    expect(Object.values(res.money).reduce((x, y) => x + y, 0)).toBe(0)
+  })
+  it('splits a tie and gives money back when everyone ties', () => {
+    expect(play('stroke', { front: 0, back: 0, overall: 10 }, { a: card(1, 0), b: card(0, 1), c: card(2, 0) }).money).toEqual({ a: 5, b: 5, c: -20 / 2 })
+    const same = play('stroke', { front: 0, back: 0, overall: 10 }, { a: card(0, 0), b: card(0, 0), c: card(0, 0) })
+    expect(same.money).toEqual({})
+    expect(same.note).toContain('all tied')
+  })
+  it('pays the front 9 as soon as everyone has finished it, and nothing else', () => {
+    const half = (over: number) => card(over, 0).map((v, i) => (i < 9 ? v : null))
+    const res = play('stroke', { front: 5, back: 5, overall: 10 }, { a: half(0), b: half(1), c: half(2) })
+    expect(res.money).toEqual({ a: 10, b: -5, c: -5 })
+    expect(res.note).toBe('Front 9: a wins £15 · Back 9: £15 to play for · Overall: £30 to play for')
+  })
+  it('rules a picked-up hole out of that stroke play pot only', () => {
+    const a = card(0, 0)
+    a[0] = 0
+    const res = play('stroke', { front: 5, back: 5, overall: 0 }, { a, b: card(1, 1), c: card(2, 2) })
+    expect(res.money).toEqual({ a: -5 + 10, b: 10 - 5, c: -10 })
+  })
+  it('goes to the most points in Stableford', () => {
+    const res = play('stableford', { front: 0, back: 0, overall: 10 }, { a: card(1, 0), b: card(-1, 0), c: card(2, 0) })
+    expect(res.money).toEqual({ a: -10, b: 20, c: -10 })
+  })
+  it('leaves money per stroke as it was', () => {
+    const r = mkRound(ps, [g('stroke', ids, { stake: 1, gross: true })], { a: card(0, 0), b: card(1, 0), c: card(3, 0) })
+    expect(scoreGame(r, r.games[0]).money).toEqual({ a: 4, b: 1, c: -5 })
+  })
+})
+
 describe('handicaps', () => {
   it('works out WHS course handicap from slope and rating', () => {
     expect(courseHandicap(course, mkPlayer('a', 18, 'Purple'))).toBe(19) // 18×122/113 − 0.7 = 18.73

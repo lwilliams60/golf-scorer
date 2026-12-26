@@ -1,4 +1,4 @@
-import type { GameConfig, GameType } from './types'
+import type { GameConfig, GameType, Pots } from './types'
 
 /** How a game was set up, before it is laid out over the groups. */
 export interface GameTemplate {
@@ -6,6 +6,7 @@ export interface GameTemplate {
   allowance: number
   exact?: boolean
   stake: number
+  pots?: Pots
   gross?: boolean
   snakeGrowth?: number
   betterBallMode?: 'stableford' | 'match'
@@ -68,7 +69,7 @@ export function expandGames(templates: GameTemplate[], groups: Group[]): GameCon
   const cfg: GameConfig[] = []
   for (const tp of templates) {
     const { type: t, pair, ...rest } = tp
-    const b = { type: t, allowance: rest.allowance, stake: rest.stake, ...(rest.exact ? { exact: true } : {}), ...(rest.gross ? { gross: true } : {}) }
+    const b = { type: t, allowance: rest.allowance, stake: rest.stake, ...(rest.exact ? { exact: true } : {}), ...(rest.gross ? { gross: true } : {}), ...(rest.pots ? { pots: rest.pots } : {}) }
     if (t === 'stableford' || t === 'stroke' || t === 'skins') cfg.push({ id: t, players: all, ...b })
     else if (t === 'snake') cfg.push({ id: t, players: all, ...b, snakeGrowth: rest.snakeGrowth ?? 0 })
     else if (t === 'wolf') groups.filter((g) => g.players.length === 4).forEach((g) => cfg.push({ id: `wolf-${g.id}`, players: g.players, ...b }))
