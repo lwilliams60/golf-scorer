@@ -25,7 +25,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'Full playing handicap (100%) by default, worked out from your Handicap Index and tees.',
     pickUp: 'Every hole needs a score. If you pick up, your card shows NR (no return) and you drop out of the stroke play result, though you stay in the other games.',
-    money: 'You choose. Best score wins: everyone puts in the same and the lowest total takes the pot. Front 9, back 9 and overall: a pot for each, paid once everyone has finished that part. A tie splits the pot. Per stroke: each player settles with each other player on the difference between their totals, once every card is complete.',
+    money: 'Optional. Best score wins: everyone puts in the same and the lowest total takes the pot. Front 9, back 9 and overall: a pot for each, paid once everyone has finished that part. A tie splits the pot. Per stroke: each player settles with each other player on the difference between their totals, once every card is complete.',
   },
   stableford: {
     summary: 'Score points on each hole against your net par. Most points wins.',
@@ -36,7 +36,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'Full playing handicap (100%) by default.',
     pickUp: "Once you can't score a point on a hole, pick up and tap your score until it shows P/U. You get 0 points for that hole and carry on.",
-    money: 'You choose. Best score wins: everyone puts in the same and the most points takes the pot. Front 9, back 9 and overall: a pot for each, paid once everyone has finished that part. A tie splits the pot. Per point: each player settles with each other player on the difference in points.',
+    money: 'Optional. Best score wins: everyone puts in the same and the most points takes the pot. Front 9, back 9 and overall: a pot for each, paid once everyone has finished that part. A tie splits the pot. Per point: each player settles with each other player on the difference in points.',
   },
   match: {
     summary: 'Two players go head to head, hole by hole.',
@@ -47,7 +47,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'The lower handicap plays off scratch and the other player gets the difference, taken on the hardest holes by stroke index.',
     pickUp: 'Picking up loses the hole, unless both players pick up, which halves it.',
-    money: 'The winner collects the stake. A halved match pays nothing.',
+    money: 'Optional. One bet on the match: the loser pays the winner. A halved match pays nothing.',
   },
   nassau: {
     summary: 'Three match play bets in one: the front 9, the back 9 and the full 18.',
@@ -58,7 +58,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'As in match play: the lower handicap plays off scratch and the other gets the difference.',
     pickUp: 'Picking up loses the hole for every bet it counts towards.',
-    money: 'The stake is paid on each of the three bets, so up to three stakes change hands.',
+    money: 'Optional. The same amount is bet on the front 9, back 9 and overall, so the most you can lose is three times that.',
   },
   betterBall: {
     summary: 'Pairs play together and the better score of the two counts on each hole.',
@@ -69,18 +69,18 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: "The standard four-ball allowance: 85% of each player's course handicap for Stableford, 90% for match play. In match play the lowest handicap of the four plays off scratch and the others get the difference.",
     pickUp: 'You can pick up whenever your partner is doing better on the hole. Only one of you needs a score.',
-    money: 'Stableford: per point of difference between teams. Match play: the winning pair collects the stake from the losing pair.',
+    money: 'Optional. Stableford: everyone puts in the same and the best pair takes the pot, on the round or on the front 9, back 9 and overall, or you play for an amount per point. Match play: each loser pays a winner, on the match or on the front 9, back 9 and overall.',
   },
   skins: {
     summary: 'Every hole is worth a skin. Win the hole outright to take it.',
     howItWorks: [
       'The lowest net score on a hole wins the skin, but only if nobody ties it.',
       'If two or more players tie for the lowest score, the skin carries over and the next hole is worth two, and so on.',
-      'The player with the most skins at the end has won the most money.',
+      'The player with the most skins at the end wins.',
     ],
     handicaps: 'Full playing handicap (100%) by default.',
     pickUp: "A pick-up can't win a skin. If everyone picks up, the skin carries over.",
-    money: 'Each skin is worth the stake. Players settle on the difference in skins won.',
+    money: 'Optional. A pot: everyone puts in the same, and it is shared out by skins won once the round is finished. Set amount per skin: each player settles with each other player on the difference in skins.',
   },
   scramble: {
     summary: 'A team game where everyone hits, and you play the best shot each time.',
@@ -91,7 +91,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'Team handicap from course handicaps, lowest first: 25%, 20%, 15% and 10% for a team of four; 30%, 20% and 10% for three; 35% and 15% for two.',
     pickUp: 'Leave the team score blank for a hole you did not finish. It will not count towards the total.',
-    money: 'Each player wins the stake for every team theirs beats and pays it for every team that beats them, once all teams finish.',
+    money: 'Optional. A pot: everyone puts in the same and the winning team shares it. Per team beaten: each player wins the amount for every team theirs beats, and pays it for every team that beats them.',
   },
   sixPoint: {
     summary: 'A three-player game where six points are shared out on every hole.',
@@ -102,7 +102,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'Full playing handicap (100%) by default.',
     pickUp: 'A pick-up counts as the worst score on the hole.',
-    money: 'Paid per point. Each player settles with each other player on the difference in points.',
+    money: 'Optional. Per point: each player settles with each other player on the difference in points. A pot: everyone puts in the same and the most points takes it. A tie splits it.',
   },
   wolf: {
     summary: 'A four-player game where the Wolf picks a partner, or goes it alone, on every hole.',
@@ -114,7 +114,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'Full playing handicap (100%) by default.',
     pickUp: 'A pick-up counts as the worst score on the hole.',
-    money: 'Paid per point. Each player settles with each other player on the difference in points.',
+    money: 'Optional. Per point: each player settles with each other player on the difference in points. A pot: everyone puts in the same and the most points takes it. A tie splits it.',
   },
   snake: {
     summary: 'A putting side game. Whoever three-putts last pays everyone.',
@@ -125,7 +125,7 @@ export const GAME_RULES: Record<GameType, GameRules> = {
     ],
     handicaps: 'No handicaps. It is all about putts.',
     pickUp: 'Only putts count. Each player logs their own putts on the hole screen.',
-    money: 'The holder pays the stake to each other player. You can add an amount for every three-putt, so the snake grows as the round goes on.',
+    money: 'Optional. Set amount: the holder pays it to each other player. Goes up with every three-putt: the holder pays each other player the amount for every three-putt in the round.',
   },
 }
 
