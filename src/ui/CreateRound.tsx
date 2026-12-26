@@ -6,13 +6,13 @@ import { betterBallAllowance, DEFAULT_ALLOWANCE, GAME_LABELS } from '../engine/g
 import { indexText, parseIndex } from '../engine/handicap'
 import { today } from '../today'
 import { TeeSelect } from './TeeSelect'
-import type { Course, GameType, Gender } from '../engine/types'
+import type { Course, Gender } from '../engine/types'
 import { setMyPlayerIn, type Profile } from '../store/profile'
 import { expandGames, type GameTemplate } from '../engine/groups'
 import { key, newCode, newId, writeMany, type Setup, type StoredPlayer } from '../store/round'
 import { CourseEditor } from './CourseEditor'
 import { GAME_RULES } from '../data/gameRules'
-import { betOptions, isPot, type Bet } from '../data/bets'
+import { betOptions, isPot, type Bet, type RoundGame } from '../data/bets'
 
 interface PRow {
   id: string
@@ -39,7 +39,7 @@ interface GameOpt {
   b?: string
 }
 
-function RulesPanel({ type }: { type: GameType }) {
+function RulesPanel({ type }: { type: RoundGame }) {
   const r = GAME_RULES[type]
   return (
     <div className="rules">
@@ -69,9 +69,9 @@ function potText(nines: boolean, o: GameOpt, players: number) {
   return `Each player puts in ${gbp(pots.reduce((t, p) => t + p.each, 0))}. ${players < 2 ? '' : `With ${players} players, the ${pots.length > 1 ? 'pots are' : 'pot is'} ${list}. `}`
 }
 
-const FIELD_GAMES: GameType[] = ['stableford', 'stroke', 'skins', 'betterBall', 'wolf', 'sixPoint', 'snake', 'match', 'nassau', 'scramble']
+const FIELD_GAMES: RoundGame[] = ['stableford', 'stroke', 'skins', 'betterBall', 'wolf', 'sixPoint', 'snake', 'match', 'nassau', 'scramble']
 
-const HELP: Partial<Record<GameType, string>> = {
+const HELP: Partial<Record<RoundGame, string>> = {
   stableford: 'Points per hole on net score. Whole field.',
   stroke: 'Lowest total wins, net or gross.',
   skins: 'Outright best net score wins the skin; ties carry over.',
@@ -118,7 +118,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
     { id: newId(), name: profile.name, index: indexText(profile.handicapIndex), gender: profile.gender, tee: defaultTee, group: 1, profileId: profile.id },
   ])
   const [autoGroups, setAutoGroups] = useState(true)
-  const [rulesOpen, setRulesOpen] = useState<GameType | null>(null)
+  const [rulesOpen, setRulesOpen] = useState<RoundGame | null>(null)
   const [games, setGames] = useState<Record<string, GameOpt>>(() =>
     Object.fromEntries(
       FIELD_GAMES.map((t) => [t, { on: false, betting: false, front: '', back: '', stake: '', allowance: String(Math.round(DEFAULT_ALLOWANCE[t] * 100)), mode: 'stableford' }]),
@@ -139,11 +139,11 @@ export function CreateRound({ profile }: { profile: Profile }) {
   const updGame = (t: string, patch: Partial<GameOpt>) => setGames((gs) => ({ ...gs, [t]: { ...gs[t], ...patch } }))
 
   const pairsMatch = games.betterBall.mode === 'match'
-  const betsFor = (t: GameType) => betOptions(t, { pairsMatch, holes: course?.holes.length ?? 18 })
-  const betFor = (t: GameType) => betsFor(t).find((b) => b.value === games[t].bet) ?? betsFor(t)[0]
+  const betsFor = (t: RoundGame) => betOptions(t, { pairsMatch, holes: course?.holes.length ?? 18 })
+  const betFor = (t: RoundGame) => betsFor(t).find((b) => b.value === games[t].bet) ?? betsFor(t)[0]
   // Wolf and Six Point have a pot in each group. In better ball only players in a pair count.
   const paired = groupSizes.reduce((n, size) => n + (size >= 4 ? 4 : size >= 2 ? 2 : 0), 0)
-  const inPot = (t: GameType) => (t === 'wolf' ? 4 : t === 'sixPoint' ? 3 : t === 'betterBall' ? paired : rows.length)
+  const inPot = (t: RoundGame) => (t === 'wolf' ? 4 : t === 'sixPoint' ? 3 : t === 'betterBall' ? paired : rows.length)
 
   const badIndex = rows.find((r) => r.index.trim() && parseIndex(r.index) == null)
   const badGame = FIELD_GAMES.find((t) => {

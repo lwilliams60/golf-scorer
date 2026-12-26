@@ -3,6 +3,9 @@ import type { GameType } from '../engine/types'
 /** best: one pot. nines: front 9, back 9 and overall. each: a set amount per point, skin or match. grows: per three-putt. */
 export type Bet = 'best' | 'nines' | 'each' | 'grows'
 
+/** Games that can be picked for a single round. Foursomes and greensomes are only played in a tournament. */
+export type RoundGame = Exclude<GameType, 'foursomes' | 'greensomes'>
+
 export interface BetOption {
   value: Bet
   label: string
@@ -19,8 +22,8 @@ const TIE = 'A tie splits it.'
  * The ways golfers usually bet on each game, the usual one first.
  * Checked against Golf Monthly, National Club Golfer, Golf Digest, MyGolfSpy and Golf Compendium, December 2026.
  */
-export function betOptions(t: GameType, { pairsMatch, holes }: { pairsMatch: boolean; holes: number }): BetOption[] {
-  const all: Record<GameType, BetOption[]> = {
+export function betOptions(t: RoundGame, { pairsMatch, holes }: { pairsMatch: boolean; holes: number }): BetOption[] {
+  const all: Record<RoundGame, BetOption[]> = {
     stroke: [
       { value: 'best', label: 'Best score wins the pot', amount: 'each player', hint: TIE },
       nines(TIE),
