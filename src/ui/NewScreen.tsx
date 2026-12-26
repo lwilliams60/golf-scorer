@@ -3,7 +3,7 @@ import { go } from '../nav'
 import { cupBoard, matchLines, points } from '../engine/tournament'
 import { localBackend } from '../store/backend'
 import { myTournaments } from '../store/profile'
-import { assembleTournament, dayText, type Tournament } from '../store/tournament'
+import { assembleTournament, datesText, type Tournament } from '../store/tournament'
 import { assemble } from '../store/round'
 import type { Round } from '../engine/types'
 
@@ -89,11 +89,4 @@ export function TournamentList({ latest }: { latest?: unknown }) {
       })}
     </section>
   )
-}
-
-/** The day or days a tournament covers. */
-export function datesText(t: Tournament): string {
-  const days = [...new Set(t.rounds.map((r) => r.date))]
-  if (!days.length) return ''
-  return days.length === 1 ? dayText(days[0]) : `${dayText(days[0])} to ${dayText(days[days.length - 1])}`
 }

@@ -157,3 +157,10 @@ export const dayText = (date: string) => new Date(`${date}T12:00`).toLocaleDateS
 export function currentRound(rounds: TRound[], finished: (r: TRound) => boolean, now = today()): TRound | undefined {
   return rounds.find((r) => r.date >= now && !finished(r)) ?? rounds.at(-1)
 }
+
+/** The day or days a tournament covers. */
+export function datesText(t: Tournament): string {
+  const days = [...new Set(t.rounds.map((r) => r.date))]
+  if (!days.length) return ''
+  return days.length === 1 ? dayText(days[0]) : `${dayText(days[0])} to ${dayText(days[days.length - 1])}`
+}
