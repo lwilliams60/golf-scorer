@@ -153,7 +153,7 @@ export const newTPlayer = (name: string, handicapIndex: number, gender: Gender, 
 /** "Fri 7 May" */
 export const dayText = (date: string) => new Date(`${date}T12:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
 
-/** The round to show first: the next one still to finish today or later, else the last one played. */
-export function currentRound(rounds: TRound[], now = today()): TRound | undefined {
-  return rounds.find((r) => r.date >= now) ?? rounds.at(-1)
+/** The round to show first: the next one today or later that isn't finished, else the last one. */
+export function currentRound(rounds: TRound[], finished: (r: TRound) => boolean, now = today()): TRound | undefined {
+  return rounds.find((r) => r.date >= now && !finished(r)) ?? rounds.at(-1)
 }

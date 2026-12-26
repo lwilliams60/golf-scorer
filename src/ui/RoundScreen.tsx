@@ -439,8 +439,8 @@ function Scorecard({
                   </button>
                 )}
                 <div className="muted small">
-                  PH {ph}
-                  {!clipsOn && ` · ${p.tee}`}
+                  {teamOnly ? `${p.tee} tees` : `PH ${ph}`}
+                  {!clipsOn && !teamOnly && ` · ${p.tee}`}
                   {v != null && v > 0 && ` · net ${v - strokes}`}
                 </div>
               </div>

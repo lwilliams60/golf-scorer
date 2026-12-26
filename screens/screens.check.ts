@@ -87,9 +87,10 @@ test('main screens', async ({ pair }) => {
   for (const [name, link, text] of [
     ['Rounds', 'rounds', 'No rounds yet'],
     ['Practice', 'practice', 'Add your first session'],
-    ['Join a round', 'join', 'Round code'],
+    ['Join with a code', 'join', 'Code for a round or tournament'],
     ['Your details', 'profile', 'Your name'],
-    ['New round', 'create', 'Round name'],
+    ['New round', 'new', 'Single round'],
+    ['Single round', 'create', 'Round name'],
   ]) {
     await pair.both(async (p) => {
       await p.goto(`${APP}#${link}`)

@@ -1,5 +1,5 @@
 /** Screens with nothing half done on them, so they can be reloaded at any time. */
-const RESTING = ['', 'rounds']
+const RESTING = ['', 'rounds', 'new']
 
 /**
  * Moves the app to a new version as soon as it can without losing anything.

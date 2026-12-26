@@ -788,3 +788,90 @@ button.pod { cursor: pointer; }
 .swing-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .swing-diff { display: grid; gap: 4px; width: 100%; padding-top: 8px; border-top: 1px solid var(--line); }
 .swing-diff p { margin: 0; }
+
+/* ---------- Tournaments ---------- */
+.pad > .chips > .chip:not(.on) { background: var(--card); }
+.picks { display: grid; gap: 10px; }
+.pick { display: grid; gap: 3px; padding: 18px 20px; border: 2px solid transparent; border-radius: 24px; background: var(--card); color: inherit; text-align: left; cursor: pointer; }
+.pick strong { font-size: 18px; }
+.pick span { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.pick.on { border-color: var(--accent); }
+.tdot { flex: none; display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 6px; }
+.tdot.t0 { background: var(--up-bar); }
+.tdot.t1 { background: var(--down); }
+.teamnames { display: grid; gap: 8px; margin-bottom: 10px; }
+.teamname { display: flex; align-items: center; gap: 4px; }
+.teamname .x { min-height: 44px; }
+.mine { font-weight: 700; }
+.steps { margin: 6px 0 0; padding-left: 20px; line-height: 1.5; }
+.steps li { margin: 6px 0; }
+.steps .done { color: var(--muted); text-decoration: line-through; }
+
+.cuphero { display: grid; grid-template-columns: 1fr 1fr; margin: 4px 0 12px; padding: 20px 16px 14px; border-radius: 28px; background: var(--hero); color: #fff; text-align: center; }
+.cuphero > div { display: grid; gap: 4px; min-width: 0; }
+.cuphero > div + div { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+.cuphero > div > span { font-weight: 600; overflow-wrap: anywhere; }
+.cuphero .tdot.t0 { background: #8CC795; }
+.cuphero .tdot.t1 { background: #F0B65C; }
+.cuphero strong { font: 400 64px/1 var(--display); letter-spacing: -0.03em; }
+.cuphero p { grid-column: 1 / -1; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.18); font-size: 15px; color: #DCE8DD; }
+
+.matches { list-style: none; margin: 0; padding: 0; }
+.matches li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid var(--line); }
+.matches li:first-child { border-top: 0; }
+.matches .ma, .matches .mb { display: grid; overflow-wrap: anywhere; line-height: 1.3; }
+.matches .mb { text-align: right; }
+.matches .lost { color: var(--muted); }
+.mbadge { min-width: 78px; padding: 6px 10px; border-radius: 11px; background: var(--card-2); font-size: 14px; font-weight: 700; text-align: center; white-space: nowrap; }
+.mbadge.a { background: var(--up); color: #fff; }
+.mbadge.b { background: var(--down-ink); color: #fff; }
+.tround .reshead { align-items: baseline; gap: 10px; }
+.tround > p { margin: 0 0 6px; }
+.tround .block { margin-top: 12px; }
+.tround details { margin-top: 6px; }
+.tround summary { min-height: 44px; padding: 11px 0; color: var(--accent); cursor: pointer; }
+.tround > .link { min-height: 44px; }
+.glist { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.glist li { display: grid; gap: 1px; font-size: 15px; }
+.roundpick { margin: 4px 0 8px; }
+
+.drawbar { margin: 14px 0 0; }
+.drawbar .secondary, .draw { width: 100%; }
+.drawbar p { margin: 8px 0 0; }
+.block.draw { margin-top: 10px; }
+.groupsh { margin-top: 24px; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.sides .grp { padding: 14px 14px 8px; }
+.sides .wide { grid-column: 1 / -1; margin-top: 0; }
+.avg { margin: 0 0 4px; }
+.tplayers { list-style: none; margin: 0; padding: 0; }
+.tplayers li + li { border-top: 1px solid var(--line); }
+.tplayers button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.tplayers button:disabled { cursor: default; }
+.tplayers button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.pcard-row.addrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: end; }
+.pcard-row.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.addrow .primary { min-height: 48px; padding: 0 22px; border-radius: 16px; }
+.sheetback { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(23, 53, 42, 0.45); }
+.editsheet { width: 100%; max-width: 560px; padding: 10px 20px calc(env(safe-area-inset-bottom) + 14px); border-radius: 28px 28px 0 0; background: var(--bg); }
+.sheetlinks { display: flex; justify-content: space-between; margin-top: 6px; }
+.sheetlinks .link { min-height: 44px; }
+.link.bad { color: var(--danger); }
+
+.board .grouphead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-bottom: 8px; }
+.board .grouphead h3 { margin: 0; }
+.board .grouphead label { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; }
+.board .grouphead select { width: 76px; min-height: 44px; padding: 6px 30px 6px 12px; background-color: var(--card-2); }
+.fourplaces { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.matchplaces { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.matchplaces + .matchplaces { margin-top: 8px; }
+.matchplaces > div { display: grid; gap: 6px; }
+.place { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; min-height: 46px; padding: 6px 12px; border: 2px solid transparent; border-radius: 14px; background: var(--card-2); color: inherit; text-align: left; cursor: pointer; }
+.place .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.place.t1, .chip.side.t1 { background: var(--down-soft); }
+.place.empty { background: none; border: 2px dashed #B4C4B5; justify-content: center; }
+.place.on { border: 2px solid var(--accent); }
+.place:disabled, .chip:disabled { opacity: 0.45; cursor: default; }
+.pickbar { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 10px); z-index: 4; display: flex; align-items: center; gap: 16px; margin-top: 12px; padding: 6px 18px; border-radius: 20px; background: var(--accent); color: #fff; font-size: 15px; }
+.pickbar span { flex: 1; min-width: 0; }
+.pickbar .link { min-height: 44px; color: #fff; font-weight: 600; white-space: nowrap; }

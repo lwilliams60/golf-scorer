@@ -5,6 +5,9 @@ import { ProfileScreen } from './ui/ProfileScreen'
 import { HomeScreen } from './ui/HomeScreen'
 import { CreateRound } from './ui/CreateRound'
 import { JoinRound } from './ui/JoinRound'
+import { NewScreen } from './ui/NewScreen'
+import { NewTournament } from './ui/TournamentForm'
+import { TournamentScreen } from './ui/TournamentScreen'
 import { RoundScreen } from './ui/RoundScreen'
 import { StatsScreen } from './ui/StatsScreen'
 import { PracticeScreen } from './ui/PracticeScreen'
@@ -85,6 +88,9 @@ export default function App() {
         }}
       />
     )
+  if (route === 'new') return <NewScreen />
+  if (route === 'newtournament') return <NewTournament profile={profile} />
+  if (route === 'tournament' && arg) return <TournamentScreen key={arg} code={arg} profile={profile} />
   if (route === 'create') return <CreateRound profile={profile} />
   if (route === 'join') return <JoinRound profile={profile} initialCode={arg} />
   if (route === 'round' && arg) return <RoundScreen code={arg} profile={profile} />

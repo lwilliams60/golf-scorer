@@ -226,10 +226,10 @@ export function CreateRound({ profile }: { profile: Profile }) {
   return (
     <div className="screen">
       <header className="top">
-        <button className="link" onClick={() => go('')}>
+        <button className="link" onClick={() => go('new')}>
           ‹ Back
         </button>
-        <h1>New round</h1>
+        <h1>Single round</h1>
       </header>
       <main className="pad">
         <h2>Course</h2>
