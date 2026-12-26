@@ -366,6 +366,30 @@ function cut(ids: string[]): string[][] {
 
 export const drawGroups = (ids: string[], earlier: string[][] = [], random: Random = Math.random) => freshest(() => cut(shuffle(ids, random)), (g) => g, earlier)
 
+/** Teams of exactly two. They always go out in the same group. */
+export function pairsIn(players: Pick<TPlayer, 'id' | 'team'>[], teams: number): string[][] {
+  return Array.from({ length: teams }, (_, k) => players.filter((p) => p.team === k).map((p) => p.id)).filter((ids) => ids.length === 2)
+}
+
+/** Random groups that never split a pair, two pairs to a group. An odd pair goes out with anyone who has no partner, or as a two. */
+export function drawPairs(pairs: string[][], others: string[], earlier: string[][] = [], random: Random = Math.random): string[][] {
+  // A pair that has already been out on its own gets company first.
+  const alone = (pair: string[]) => earlier.filter((g) => g.length === 2 && pair.every((id) => g.includes(id))).length
+  return freshest(
+    () => {
+      // Pairs come first, so cutting the list into fours never splits one.
+      const ids = [...shuffle(pairs, random).sort((a, b) => alone(b) - alone(a)).flat(), ...shuffle(others, random)]
+      const groups = Array.from({ length: Math.ceil(ids.length / GROUP) }, (_, g) => ids.slice(g * GROUP, (g + 1) * GROUP))
+      // Nobody plays alone: two people move over from the group before.
+      const last = groups.at(-1)
+      if (last?.length === 1 && groups.length > 1) last.unshift(...groups.at(-2)!.splice(2))
+      return groups
+    },
+    (g) => g,
+    earlier,
+  )
+}
+
 /** Match-ups in the order given: first against first. Anyone left over sits out. */
 export function pairOff(sideA: string[], sideB: string[], format: Format): Match[] {
   const size = sideSize(format)

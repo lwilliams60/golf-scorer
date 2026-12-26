@@ -6,7 +6,7 @@ import { createTournament, newTPlayer } from '../store/tournament'
 
 const KINDS: { id: TournamentKind; label: string; help: string }[] = [
   { id: 'cup', label: 'Ryder Cup style', help: 'Two teams. Pairs and singles matches, each worth a point.' },
-  { id: 'teams', label: 'Teams', help: 'Any number of teams. The best Stableford scores in each team count on every hole.' },
+  { id: 'teams', label: 'Teams', help: 'Any number of teams, with two in each for a pairs event. The best Stableford scores in each team count on every hole.' },
   { id: 'singles', label: 'Singles', help: 'Everyone for themselves, on one leaderboard.' },
 ]
 const MAX_TEAMS = 16
