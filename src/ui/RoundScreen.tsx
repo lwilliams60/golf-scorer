@@ -117,7 +117,7 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
           {copied ? 'Invite link copied' : <>+ Invite · <span className="invite-code">{code}</span></>}
         </button>
         <button className="groups-btn" onClick={() => openTab('groups')}>
-          {round.players.length} players · {round.groups.length} {round.groups.length === 1 ? 'group' : 'groups'}
+          {round.players.length} {round.players.length === 1 ? 'player' : 'players'} · {round.groups.length} {round.groups.length === 1 ? 'group' : 'groups'}
           {me === round.createdBy ? (round.pairsToPick?.some((m) => !m.pair?.[0] || !m.pair?.[1]) ? ' · Pick match players' : ' · Edit') : ''} ›
         </button>
       </div>

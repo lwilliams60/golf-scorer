@@ -58,6 +58,9 @@
 html, body, #root { margin: 0; min-height: 100%; background: var(--bg); }
 #root { background: var(--mist) no-repeat var(--bg); }
 body { overscroll-behavior-y: none; }
+/* Once the page scrolls (see clock.ts), a plain strip sits behind the iPhone clock so page text doesn't run through it. */
+body::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 6; height: env(safe-area-inset-top); background: #DCE5DC; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+.scrolled body::before { opacity: 1; }
 button, input, select { font: inherit; color: inherit; }
 input, select {
   background: var(--card); border: 1px solid #B4C4B5; border-radius: 16px; padding: 10px 14px; min-height: 48px; width: 100%; min-width: 0;
@@ -643,6 +646,7 @@ button.pod { cursor: pointer; }
 
 .clip-full { position: fixed; inset: 0; z-index: 50; background: var(--hero); overflow: hidden; display: flex; flex-direction: column; overscroll-behavior: contain; }
 .clip-full.scroll { overflow-y: auto; display: block; background: var(--bg); }
+.clip-full.scroll::before { content: ''; position: sticky; top: 0; z-index: 3; display: block; height: env(safe-area-inset-top); margin-bottom: calc(-1 * env(safe-area-inset-top)); background: var(--bg); pointer-events: none; }
 .clip-top { position: absolute; top: calc(var(--top-pad) + 12px); left: 16px; right: 16px; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .round-btn { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: rgba(23, 53, 42, 0.86); color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .clip-pill { background: rgba(23, 53, 42, 0.86); color: var(--ink); border: 0; border-radius: 999px; padding: 10px 16px; font-size: 15px; font-weight: 700; }

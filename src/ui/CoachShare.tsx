@@ -19,7 +19,7 @@ export function ShareWithCoach({ profile, mine }: { profile: Profile; mine: MyRo
       const t = await createShare(buildReport(profile, mine))
       setLinks(myShares())
       const url = coachUrl(t)
-      const text = `${profile.name}'s golf stats, last ${n} round${n > 1 ? 's' : ''}`
+      const text = `${profile.name}'s golf stats, last ${n > 1 ? `${n} rounds` : 'round'}`
       try {
         if (navigator.share) await navigator.share({ title: text, text, url })
         else {
@@ -41,7 +41,7 @@ export function ShareWithCoach({ profile, mine }: { profile: Profile; mine: MyRo
         <h2>Share with your coach</h2>
       </div>
       <p className="muted small" style={{ margin: '4px 0 12px' }}>
-        Sends a private link to a report of your last {n} round{n > 1 ? 's' : ''}: every stat on this page plus hole-by-hole detail. No sign-in needed to view
+        Sends a private link to a report of your last {n > 1 ? `${n} rounds` : 'round'}: every stat on this page plus hole-by-hole detail. No sign-in needed to view
         it, and you can switch the link off at any time.
       </p>
       <button className="primary" style={{ width: '100%' }} disabled={busy} onClick={share}>
@@ -94,7 +94,7 @@ export function CoachScreen({ token }: { token: string }) {
         <div className="hello">
           <strong>{rep.player}</strong>
           <span>
-            Handicap Index {indexText(rep.handicapIndex)} · last {rep.rounds.length} rounds · shared {shortDate(rep.createdAt.slice(0, 10))}
+            Handicap Index {indexText(rep.handicapIndex)} · last {rep.rounds.length === 1 ? 'round' : `${rep.rounds.length} rounds`} · shared {shortDate(rep.createdAt.slice(0, 10))}
           </span>
         </div>
       </header>
