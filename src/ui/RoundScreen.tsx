@@ -633,7 +633,7 @@ function Board({ round, me, onSummary, onSettle, onPlayer, onOpen }: { round: Ro
           Round summary
         </button>
       )}
-      {results.length === 0 && <p className="muted">No games set up for this round.</p>}
+      {results.length === 0 && <p className="muted">No games in this round, just scores.</p>}
       {results.map((res, ri) => {
         const from = res === main ? 3 : 0
         // Nothing left to list once everyone is on the podium.
