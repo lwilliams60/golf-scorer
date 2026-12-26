@@ -12,14 +12,18 @@ export const PUTT_BANDS: { id: PuttBand; label: string }[] = [
   { id: '40+', label: '40 ft+' },
 ]
 export const APPROACH_BANDS: { id: ApproachBand; label: string }[] = [
-  { id: 'u100', label: 'Under 100' },
+  { id: 'u50', label: 'Under 50' },
+  { id: '50-75', label: '50–75' },
+  { id: '75-100', label: '75–100' },
   { id: '100-125', label: '100–125' },
   { id: '125-150', label: '125–150' },
   { id: '150-175', label: '150–175' },
   { id: '175-200', label: '175–200' },
   { id: '200+', label: '200+' },
 ]
-export const approachBandLabel = (b: ApproachBand) => `${APPROACH_BANDS.find((x) => x.id === b)!.label.replace('Under 100', 'under 100')} yds`
+/** Holes logged before the shorter yardages were split still count, but nobody can pick this one now. */
+const OLD_BAND: { id: ApproachBand; label: string } = { id: 'u100', label: 'Under 100' }
+export const approachBandLabel = (b: ApproachBand) => `${[OLD_BAND, ...APPROACH_BANDS].find((x) => x.id === b)!.label.replace('Under', 'under')} yds`
 
 /**
  * Simplified strokes-gained weights against a scratch golfer. These are estimates from typical
@@ -180,7 +184,7 @@ export function summarise(rounds: RoundFacts[]): Summary {
       const hs = holes.filter((h) => h.firstPutt === band && h.putts != null)
       return { band, holes: hs.length, avgPutts: avg(hs.map((h) => h.putts!)) }
     }),
-    approachByBand: APPROACH_BANDS.map(({ id: band }) => {
+    approachByBand: [OLD_BAND, ...APPROACH_BANDS].map(({ id: band }) => {
       const hs = holes.filter((h) => h.approachDist === band && h.approach)
       const miss = { short: 0, long: 0, left: 0, right: 0, bunker: 0 }
       for (const h of hs) if (h.approach !== 'green') miss[h.approach!]++

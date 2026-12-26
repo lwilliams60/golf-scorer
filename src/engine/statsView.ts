@@ -1,5 +1,5 @@
 import type { RoundFacts, Summary } from './stats'
-import { APPROACH_BANDS, PUTT_BANDS } from './stats'
+import { approachBandLabel, PUTT_BANDS } from './stats'
 import { benchmarkFor, hcpLabel } from '../data/benchmarks'
 
 /** Counts behind the stats page graphics, worked out from the same rounds as the summary. */
@@ -58,7 +58,6 @@ export function statsView(rounds: RoundFacts[]): StatsView {
 }
 
 const pc = (x: number) => `${Math.round(x * 100)}%`
-const bandLabel = (id: string) => APPROACH_BANDS.find((b) => b.id === id)!.label.replace(/^Under /, 'under ')
 
 const missAdvice: Record<'short' | 'long' | 'left' | 'right' | 'bunker', [string, string]> = {
   short: ['come up short', 'Try one more club.'],
@@ -87,8 +86,11 @@ export function approachTip(v: StatsView, s: Summary, index: number): Tip | null
     .filter((b) => b.shots >= 3 && b.greens / b.shots < 0.5 && b.topMiss && b.topMissShare >= 0.5)
     .sort((a, b) => a.greens / a.shots - b.greens / b.shots)[0]
   if (weak) {
-    const [what, fix] = missAdvice[weak.topMiss!]
-    return { title: `From ${bandLabel(weak.band)} yards, most misses ${what}.`, body: `You hit ${pc(weak.greens / weak.shots)} of greens from that distance. ${fix}` }
+    const [what, club] = missAdvice[weak.topMiss!]
+    // Inside 100 yards the answer is where to land it, not another club.
+    const wedge = ['u100', 'u50', '50-75', '75-100'].includes(weak.band)
+    const fix = wedge && weak.topMiss === 'short' ? 'Pick a landing spot closer to the flag.' : wedge && weak.topMiss === 'long' ? 'Pick a landing spot further short of the flag.' : club
+    return { title: `From ${approachBandLabel(weak.band).replace('yds', 'yards')}, most misses ${what}.`, body: `You hit ${pc(weak.greens / weak.shots)} of greens from that distance. ${fix}` }
   }
   const a = v.approach
   const missed = a.total - a.green

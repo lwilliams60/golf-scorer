@@ -182,6 +182,7 @@ function Shell({ title, children }: { title: string; children?: React.ReactNode 
 }
 
 // ---------------- Scorecard ----------------
+const DOTS_KNOWN = 'golf:dots'
 function firstOpenHole(round: Round, players: string[]) {
   const n = round.course.holes.length
   for (let i = 0; i < n; i++) if (players.some((p) => round.scores[p]?.[i] == null)) return i
@@ -229,6 +230,20 @@ function Scorecard({
   const scorer = group.scorer
   const canScore = (pid: string) => (scorer ? scorer === me : pid === me)
   const mainGame = round.games.find((g) => g.type !== 'snake')
+
+  // What the dots mean, shown until "Got it" is tapped. Tapping a dot brings it back.
+  const [keyOpen, setKeyOpen] = useState(() => localStorage.getItem(DOTS_KNOWN) == null)
+  const showKey = (open: boolean) => {
+    setKeyOpen(open)
+    try {
+      if (!open) localStorage.setItem(DOTS_KNOWN, '1')
+    } catch {
+      // Storage is full: the line shows again next time.
+    }
+  }
+  const onHole = group.players.map((id) => strokesOnHole(playingHandicap(round.course, byId(id), mainGame?.allowance ?? 1, mainGame?.exact), holeSI(h, byId(id)), n))
+  const gets = onHole.some((x) => x > 0)
+  const gives = onHole.some((x) => x < 0)
 
   const wolfGame = round.games.find((g) => g.type === 'wolf' && g.players.every((p) => group.players.includes(p)))
   const scrambleTeam = round.games.find((g) => g.type === 'scramble')?.teams?.find((t) => t.join('+') === group.players.join('+'))
@@ -355,8 +370,15 @@ function Scorecard({
                   </button>
                 ))}
               <div className="who">
-                <strong>{p.name}</strong> {strokes > 0 && <span className="dots">{'●'.repeat(strokes)}</span>}
-                {strokes < 0 && <span className="dots plus">+{-strokes}</span>}
+                <strong>{p.name}</strong> {strokes !== 0 && (
+                  <button
+                    className="dotbtn"
+                    aria-label={`${p.name} ${strokes > 0 ? 'gets' : 'gives back'} ${Math.abs(strokes)} shot${Math.abs(strokes) > 1 ? 's' : ''} on this hole. What does this mean?`}
+                    onClick={() => showKey(!keyOpen)}
+                  >
+                    {strokes > 0 ? <span className="dots">{'●'.repeat(strokes)}</span> : <span className="dots plus">+{-strokes}</span>}
+                  </button>
+                )}
                 <div className="muted small">
                   PH {ph}
                   {!clipsOn && ` · ${p.tee}`}
@@ -367,6 +389,15 @@ function Scorecard({
             </div>
           )
         })}
+        {keyOpen && (gets || gives) && (
+          <div className="dotkey">
+            <span className={gets ? 'dots' : 'dots plus'}>{gets ? '●' : '+1'}</span>
+            <span>{gets ? 'Each dot is a handicap shot on this hole' : 'Gives a shot back on this hole'}</span>
+            <button className="link" onClick={() => showKey(false)}>
+              Got it
+            </button>
+          </div>
+        )}
         <SendingList round={round} />
         {hole < 2 && <p className="muted small">Couldn't finish a hole? Tap the score again to mark P/U (picked up).</p>}
         {scorer && scorer !== me && <p className="muted small">{byId(scorer).name} is scoring for this group. You can still log your own shots below.</p>}
@@ -426,9 +457,9 @@ const APPROACH_CHIPS: [ApproachResult, string][] = [
   ['bunker', 'Bunker'],
 ]
 
-function Chips<T extends string | number>({ items, value, onPick }: { items: [T, string][]; value: T | undefined; onPick: (v: T | undefined) => void }) {
+function Chips<T extends string | number>({ items, value, four, onPick }: { items: [T, string][]; four?: boolean; value: T | undefined; onPick: (v: T | undefined) => void }) {
   return (
-    <div className="chips">
+    <div className={`chips ${four ? 'four' : ''}`}>
       {items.map(([v, label]) => (
         <button key={String(v)} className={`chip ${value === v ? 'on' : ''}`} aria-pressed={value === v} onClick={() => onPick(value === v ? undefined : v)}>
           {label}
@@ -475,7 +506,7 @@ function QuickStats({ par, gross, stats, onChange }: { par: number; gross: numbe
           <strong>Approach distance</strong>
           <span>yards to the pin</span>
         </div>
-        <Chips items={APPROACH_BANDS.map((b) => [b.id, b.label] as [ApproachBand, string])} value={stats.approachDist} onPick={(v) => onChange({ approachDist: v })} />
+        <Chips four items={APPROACH_BANDS.map((b) => [b.id, b.label] as [ApproachBand, string])} value={stats.approachDist} onPick={(v) => onChange({ approachDist: v })} />
       </div>
       <div className="chipgroup">
         <div className="sechead">

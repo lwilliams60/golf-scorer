@@ -27,6 +27,8 @@
   --mist: linear-gradient(180deg, #D5E2D6 0, #EEF2EA 340px, #F6F8F3 680px);
   --display: Newsreader, Georgia, 'Times New Roman', serif;
   --top-pad: max(env(safe-area-inset-top), 20px);
+  /* Where bars stick when scrolling. iPhones blur the strip just under the clock, so they stop a little below it. */
+  --stick: calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 16px));
   font-family: Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -59,7 +61,7 @@ html, body, #root { margin: 0; min-height: 100%; background: var(--bg); }
 #root { background: var(--mist) no-repeat var(--bg); }
 body { overscroll-behavior-y: none; }
 /* Once the page scrolls (see clock.ts), a plain strip sits behind the iPhone clock so page text doesn't run through it. */
-body::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 6; height: env(safe-area-inset-top); background: #DCE5DC; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
+body::before { content: ''; position: fixed; inset: 0 0 auto; z-index: 6; height: var(--stick); background: #DCE5DC; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
 .scrolled body::before { opacity: 1; }
 button, input, select { font: inherit; color: inherit; }
 input, select {
@@ -136,6 +138,11 @@ main .link { color: var(--accent); }
 .scorerbar select { flex: 1; min-height: 44px; padding: 6px 34px 6px 12px; }
 .prow-score { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
 .dots { color: var(--up-bar); font-size: 0.6rem; vertical-align: middle; letter-spacing: 1px; }
+/* The dot is small, so the button around it is finger sized without moving anything. */
+.dotbtn { padding: 14px 16px 14px 6px; margin: -14px -16px -14px -6px; border: 0; background: none; line-height: 1; cursor: pointer; }
+.dotkey { display: flex; align-items: center; gap: 6px; padding: 4px 0 6px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.dotkey > span:nth-child(2) { flex: 1; }
+.dotkey .link { min-height: 44px; color: var(--accent); font-weight: 600; font-size: 13px; }
 .dots.plus { color: var(--bad); font-size: 0.75rem; }
 .stepper { display: flex; align-items: center; gap: 6px; }
 .stepper button { width: 48px; height: 48px; padding: 0; border-radius: 18px; border: 0; background: var(--card-2); color: var(--ink); font-size: 1.5rem; font-weight: 400; cursor: pointer; }
@@ -222,6 +229,8 @@ main .link { color: var(--accent); }
 .chipgroup .sechead span { font-size: 12px; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .chip { min-height: 44px; padding: 0 14px; border-radius: 16px; border: 0; background: var(--card-2); color: var(--ink); font-size: 15px; font-weight: 500; cursor: pointer; }
+.chips.four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chips.four .chip { padding: 0; white-space: nowrap; }
 .chip.on { background: var(--accent); color: var(--accent-ink); }
 .puttrow { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
 .puttrow .chips { margin: 0; }
@@ -274,7 +283,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 
 /* Stats page: tabs, tracker-style graphics and tips. */
 /* Sticks just below the clock. The clock's height goes in `top`, not padding, which would leave a gap before scrolling. */
-.stabs-wrap { position: sticky; top: env(safe-area-inset-top); z-index: 5; }
+.stabs-wrap { position: sticky; top: var(--stick); z-index: 5; }
 .stabs { display: flex; gap: 6px; overflow-x: auto; padding: 6px 16px 10px; scrollbar-width: none; }
 .stabs::-webkit-scrollbar { display: none; }
 .stabs button { flex: none; min-height: 44px; border: 0; background: var(--card); border-radius: 18px; padding: 0 14px; font-size: 15px; font-weight: 500; color: var(--ink); cursor: pointer; }
@@ -321,14 +330,14 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .fin-double { background: var(--down); color: var(--ink); }
 .finish-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 8px; }
 .finish-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
-.dbars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.dbars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; }
 .dbar { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .dbar .dv { font-size: 14px; font-weight: 600; }
-.dtrack { width: 100%; height: 64px; background: var(--card-2); border-radius: 12px; position: relative; overflow: hidden; }
+.dtrack { width: 100%; height: 52px; background: var(--card-2); border-radius: 12px; position: relative; overflow: hidden; }
 .dtrack i { position: absolute; left: 0; right: 0; bottom: 0; }
 .dtrack i.hi { background: var(--up-bar); }
 .dtrack i.lo { background: var(--down); }
-.dbar .dl { font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
+.dbar .dl { font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
 .dbar .dn { font-size: 11px; color: var(--muted); min-height: 13px; }
 .rings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; text-align: center; }
 .rings > div { display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -488,7 +497,7 @@ input::placeholder { color: #6B7D72; }
 .rhead p { margin: 1px 0 0; font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rhead .sync { justify-self: end; }
 .rlinks { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; padding: 0 16px 10px; }
-.rtabs { position: sticky; top: env(safe-area-inset-top); z-index: 5; padding: 4px 16px 6px; }
+.rtabs { position: sticky; top: var(--stick); z-index: 5; padding: 4px 16px 6px; }
 .rtabs .tabs { box-shadow: 0 4px 16px rgba(23, 53, 42, 0.07); }
 /* Small enough that a group of four can be scored without scrolling. */
 .dialrow { display: flex; align-items: center; justify-content: center; gap: 20px; }
@@ -499,7 +508,7 @@ input::placeholder { color: #6B7D72; }
 .dial g[role='button']:focus-visible .hit { stroke: var(--ink); stroke-width: 2; }
 .dial-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; pointer-events: none; font-size: 12.5px; color: var(--muted); }
 .dial-mid .big { font-size: 40px; line-height: 0.95; letter-spacing: -0.05em; color: var(--ink); }
-.holesheet { margin: 10px -16px -32px; padding: 16px 20px 32px; border-radius: 36px 36px 0 0; background: var(--card); box-shadow: 0 -8px 30px rgba(23, 53, 42, 0.07); scroll-margin-top: calc(env(safe-area-inset-top) + 70px); }
+.holesheet { margin: 10px -16px -32px; padding: 16px 20px 32px; border-radius: 36px 36px 0 0; background: var(--card); box-shadow: 0 -8px 30px rgba(23, 53, 42, 0.07); scroll-margin-top: calc(var(--stick) + 70px); }
 .holehead > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .holehead .muted { font-size: 14.5px; }
 .holebtns { display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; margin-top: 20px; }
