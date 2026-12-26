@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { roundGames, type TGroup, type TournamentSetup, type TPlayer, type TRound } from '../engine/tournament'
 import { teeFor } from '../engine/handicap'
-import type { Course, Gender, Round } from '../engine/types'
+import type { Course, Gender, Prizes, Round } from '../engine/types'
 import { today } from '../today'
 import type { Entries } from './backend'
 import { assemble, follow, key, newCode, newId, useEntries, writeMany, type Setup, type StoredPlayer } from './round'
@@ -73,6 +73,7 @@ export interface RoundPlan {
   matches?: TRound['matches']
   allowance?: number
   groups: TGroup[]
+  prizes?: Prizes
 }
 
 /** Adds a round to a tournament, or changes one. Scores already in stay with the players who made them. */
@@ -94,6 +95,7 @@ export async function saveRound(t: Tournament, plan: RoundPlan, before?: { tr: T
     groups: tr.groups.map((g, k) => ({ id: `g${k + 1}`, players: g.players, start: g.start })),
     createdBy: t.setup.createdBy,
     tournament: t.code,
+    ...(tr.prizes ? { prizes: tr.prizes } : {}),
   }
   const entries: Entries = { [key.setup]: setup }
   const was = before?.round
