@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import courseJson from '../data/newbury-and-crookham.json'
 import { courseHandicap, playingHandicap, strokesOnHole } from './handicap'
-import { currentWolf, scoreGame, sixPointSplit, wolfFor } from './games'
+import { currentWolf, scoreGame, sixPointSplit, wolfFor, hasMoney } from './games'
 import { moneyTotals, roundResults, settle } from './settle'
 import type { Course, GameConfig, Player, Round } from './types'
 
@@ -199,6 +199,13 @@ describe('wolf', () => {
 })
 
 describe('snake and settling up', () => {
+  it('knows which rounds have a bet, so Settle up only shows for those', () => {
+    const ids = ['a', 'b', 'c']
+    expect(hasMoney(g('snake', ids, { stake: 0 }))).toBe(false)
+    expect(hasMoney(g('snake', ids, { stake: 0, snakeGrowth: 1 }))).toBe(true)
+    expect(hasMoney(g('stableford', ids, { stake: 0, pots: { front: 0, back: 0, overall: 10 } }))).toBe(true)
+  })
+
   it('charges the last three-putter and settles with fewest payments', () => {
     const ps = ['a', 'b', 'c'].map((id) => mkPlayer(id, 0, 'Silver'))
     const game = g('snake', ['a', 'b', 'c'], { stake: 1, snakeGrowth: 1 })

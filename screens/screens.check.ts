@@ -112,7 +112,9 @@ test('round', async ({ pair }) => {
     await p.locator('.dotbtn').first().click()
     await expect(line).toBeVisible()
   })
-  for (const name of ['Leaderboard', 'Moments', 'Settle up']) {
+  // Nobody is betting in this round, so there is nothing to settle.
+  await pair.both((p) => expect(p.getByRole('button', { name: 'Settle up' })).toHaveCount(0))
+  for (const name of ['Leaderboard', 'Moments']) {
     await tab(pair, name)
     await pair.check(name)
   }

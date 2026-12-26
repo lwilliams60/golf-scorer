@@ -123,7 +123,7 @@ function fmtMoney(n: number) {
 }
 
 /** Whether there is any money on a game. */
-export const hasMoney = (g: GameConfig) => g.stake > 0 || (g.pots != null && Object.values(g.pots).some((x) => x > 0))
+export const hasMoney = (g: GameConfig) => g.stake > 0 || (g.snakeGrowth ?? 0) > 0 || (g.pots != null && Object.values(g.pots).some((x) => x > 0))
 
 const pounds = (n: number) => `£${n.toFixed(2).replace(/\.00$/, '')}`
 

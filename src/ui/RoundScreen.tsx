@@ -79,6 +79,7 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
     requestAnimationFrame(() => window.scrollTo({ top: viewing.y }))
   }
   const lit = tab === 'player' ? viewing?.from : tab
+  const tabs = round.games.some(hasMoney) ? TABS : TABS.filter(([t]) => t !== 'settle')
 
   async function share() {
     const url = `${location.origin}${location.pathname}#join/${code}`
@@ -123,7 +124,7 @@ export function RoundScreen({ code, profile }: { code: string; profile: Profile 
       </div>
       <div className="rtabs">
         <nav className="tabs">
-          {TABS.map(([t, label]) => (
+          {tabs.map(([t, label]) => (
             <button key={t} className={lit === t ? 'on' : ''} onClick={() => openTab(t)}>
               {label}
             </button>
