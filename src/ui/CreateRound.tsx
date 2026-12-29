@@ -6,6 +6,7 @@ import { betterBallAllowance, DEFAULT_ALLOWANCE, GAME_LABELS } from '../engine/g
 import { indexText, parseIndex } from '../engine/handicap'
 import { today } from '../today'
 import { TeeSelect } from './TeeSelect'
+import { HandicapInput } from './HandicapInput'
 import type { Course, Gender } from '../engine/types'
 import { setMyPlayerIn, type Profile } from '../store/profile'
 import { expandGames, type GameTemplate } from '../engine/groups'
@@ -248,7 +249,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
         <h2>
           Players <span className="muted small">({rows.length}/32)</span>
         </h2>
-        <p className="muted small">Tees can be changed on the first tee by each player.</p>
+        <p className="muted small">Tap the + for a handicap better than scratch. Tees can be changed on the first tee by each player.</p>
         {rows.map((r, i) => (
           <div className="pcard" key={r.id}>
             <div className="pcard-top">
@@ -262,7 +263,7 @@ export function CreateRound({ profile }: { profile: Profile }) {
             <div className={`pcard-row ${autoGroups ? '' : 'withgroup'}`}>
               <label>
                 <span>Handicap</span>
-                <input inputMode="decimal" value={r.index} placeholder="14.2" onChange={(e) => upd(r.id, { index: e.target.value })} />
+                <HandicapInput value={r.index} onChange={(index) => upd(r.id, { index })} />
               </label>
               <label>
                 <span>Tees</span>

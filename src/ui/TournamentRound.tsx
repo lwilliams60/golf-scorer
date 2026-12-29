@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addToLibrary, allCourses, loadLibrary } from '../data/courses'
 import {
-  drawGroups, drawMatches, FORMATS, GROUP, groupSizes, matchPlaces, placedGroups, placedMatches, reorder, shotgun, sideSize, toPlaces,
+  drawGroups, drawMatches, drawPairs, FORMATS, GROUP, groupSizes, matchPlaces, pairsIn, placedGroups, placedMatches, reorder, shotgun, sideSize, toPlaces,
   type Format, type Places, type TRound,
 } from '../engine/tournament'
 import type { Course, Prizes, Round } from '../engine/types'
@@ -94,7 +94,14 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
     // Everyone's place has changed, so go back to holes spread evenly.
     setPicked({})
   }
-  const randomise = () => draw(cup ? matchPlaces(drawMatches(sides[0], sides[1], format, earlier)) : toPlaces(drawGroups(t.players.map((p) => p.id), earlier)))
+  // In a teams event, a team of two is a pair and is never split.
+  const pairs = t.setup.kind === 'teams' ? pairsIn(t.players, t.setup.teams.length) : []
+  const bigTeams = t.setup.kind === 'teams' && t.setup.teams.some((_, k) => t.players.filter((p) => p.team === k).length > 2)
+  const randomise = () => {
+    if (cup) return draw(matchPlaces(drawMatches(sides[0], sides[1], format, earlier)))
+    const others = t.players.map((p) => p.id).filter((id) => !pairs.flat().includes(id))
+    draw(toPlaces(pairs.length ? drawPairs(pairs, others, earlier) : drawGroups(others, earlier)))
+  }
   const byTeam = () => draw(toPlaces(t.setup.teams.flatMap((_, k) => drawGroups(t.players.filter((p) => p.team === k).map((p) => p.id), earlier)).filter((g) => g.length)))
   const canDraw = cup ? Math.min(sides[0].length, sides[1].length) >= sideSize(format) : t.players.length > 0
   const spare = cup ? Math.abs(sides[0].length - sides[1].length) : 0
@@ -173,15 +180,15 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
             {cup ? 'Randomise matches' : 'Randomise groups'}
           </button>
         )}
-        {t.setup.kind === 'teams' && !started && (
-          <button className="secondary block" style={{ marginTop: 8 }} disabled={!t.players.some((p) => p.team !== null)} onClick={byTeam}>
+        {bigTeams && !started && (
+          <button className="secondary block" style={{ marginTop: 8 }} onClick={byTeam}>
             Keep each team together
           </button>
         )}
         <p className="muted small">
           {!canDraw && cup
             ? `Put at least ${sideSize(format)} ${sideSize(format) === 1 ? 'player' : 'players'} in each team first.`
-            : `${started ? 'Tap' : 'Or tap'} a player to place them, and tap two places to swap.${earlier.length && !started ? ' Randomise mixes people up from earlier rounds.' : ''}`}
+            : `${started ? 'Tap' : 'Or tap'} a ${pairs.length ? 'name' : 'player'} to place them, and tap two places to swap.${pairs.length ? ' Pairs always stay together.' : ''}${earlier.length && !started ? ' Randomise mixes people up from earlier rounds.' : ''}`}
           {canDraw && spare > 0 && ` ${t.setup.teams[sides[0].length > sides[1].length ? 0 : 1]} ${spare === 1 ? 'has one more player' : `has ${spare} more players`}, so ${spare === 1 ? 'one sits' : `${spare} sit`} out.`}
         </p>
         <div className="seg" role="group" aria-label="Where groups start">
@@ -195,6 +202,7 @@ export function TournamentRound({ t, before, lastCourse, onDone }: { t: Tourname
           players={t.players}
           teams={t.setup.teams}
           format={cup ? format : undefined}
+          pairs={pairs}
           places={places}
           onChange={setPlaces}
           starts={spread ? starts : null}

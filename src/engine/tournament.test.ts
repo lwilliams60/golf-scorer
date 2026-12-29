@@ -3,7 +3,7 @@ import courseJson from '../data/newbury-and-crookham.json'
 import { canOpen, holeNeeds } from './finish'
 import { scoreGame } from './games'
 import {
-  cupBoard, drawGroups, drawMatches, drawTeams, groupSizes, leaderboard, matchPlaces, matchLines, metBefore, pairOff, placedGroups, placedMatches, placeSide, points, reorder, roundGames, shotgun,
+  cupBoard, drawGroups, drawMatches, drawPairs, drawTeams, groupSizes, leaderboard, matchPlaces, matchLines, metBefore, pairOff, pairsIn, placedGroups, placedMatches, placeSide, points, reorder, roundGames, shotgun,
   type Format, type Match, type TournamentSetup, type TPlayer, type TRound,
 } from './tournament'
 import type { Course, Round } from './types'
@@ -59,6 +59,30 @@ describe('cup', () => {
       return /get (\d+)/.exec(scoreGame(round, round.games[0]).note!)?.[1]
     }
     expect([shots('foursomes'), shots('greensomes'), shots('scramble')]).toEqual(['15', '14', '7'])
+  })
+  it('scores a plus handicap in every kind of game', () => {
+    // An index of 0.9 is a course handicap of +2 here, so 12.9 gets 12 shots from it.
+    const [plus, ten] = [mk('a1', 0, 0.9), mk('b1', 1, 12.9)]
+    const par = { a1: card(), b1: card() }
+    const total = (scoring: 'stableford' | 'stroke') => {
+      const s: TournamentSetup = { name: '', kind: 'singles', teams: [], scoring, createdBy: 'a1' }
+      return leaderboard(s, [plus, ten], [play(s, [plus, ten], {}, par)]).map((r) => [r.id, r.display])
+    }
+    expect(total('stableford')).toEqual([['b1', '46'], ['a1', '34']])
+    expect(total('stroke')).toEqual([['b1', '−10'], ['a1', '+2']])
+    // Shots go back on the easiest holes, stroke index 17 and 18.
+    const { round } = play({ kind: 'singles', scoring: 'stableford' }, [plus], {}, { a1: card() })
+    const lost = course.holes.filter((_, i) => {
+      const alone = { ...round, scores: { a1: PARS.map((p, k) => (k === i ? p : null)) } }
+      return scoreGame(alone, alone.games[0]).standings[0].value === 1
+    })
+    expect(lost.map((h) => h.si_m).sort()).toEqual([17, 18])
+    const single = play(cup, [plus, ten], { format: 'singles', matches: [{ a: ['a1'], b: ['b1'] }] }, par).round
+    expect(scoreGame(single, single.games[0]).note).toContain('b1 gets 12')
+    // Half of +2 and +1 is +1½, which rounds up to +1. The other pair are off 0.
+    const pairs = [mk('a1', 0, 0.9), mk('a2', 0, 1.9), mk('b1', 1), mk('b2', 1)]
+    const two = play(cup, pairs, { format: 'foursomes', matches: [{ a: ['a1', 'a2'], b: ['b1', 'b2'] }] }, {}).round
+    expect(scoreGame(two, two.games[0]).note).toContain('b1 & b2 get 1')
   })
   it('counts a match from the hole the group teed off on', () => {
     const matches: Match[] = [{ a: ['a1'], b: ['b1'] }]
@@ -138,6 +162,29 @@ describe('draws', () => {
     const met = metBefore(first)
     const repeats = [...metBefore(second).keys()].filter((k) => met.has(k)).length
     expect(repeats).toBeLessThanOrEqual(2)
+  })
+  it('keeps pairs together and mixes up who they play with', () => {
+    for (const [pairs, singles, sizes] of [[5, 0, [4, 4, 2]], [16, 0, Array(8).fill(4)], [4, 1, [4, 2, 3]], [3, 1, [4, 3]], [1, 3, [2, 3]], [1, 0, [2]]] as [number, number, number[]][]) {
+      const players = [...ids(pairs * 2).map((id, i) => ({ id, team: Math.floor(i / 2) })), ...ids(singles, 's').map((id, i) => ({ id, team: i ? null : pairs }))]
+      const two = pairsIn(players, pairs + 1)
+      expect(two).toHaveLength(pairs)
+      for (let seed = 1; seed < 20; seed++) {
+        const groups = drawPairs(two, ids(singles, 's'), [], seeded(seed))
+        expect(groups.map((g) => g.length)).toEqual(sizes)
+        expect(groups.flat().sort()).toEqual(players.map((p) => p.id).sort())
+        // Partners sit side by side, which is how they are moved by hand.
+        for (const [a, b] of two) expect(groups.some((g) => g.indexOf(a) % 2 === 0 && g.indexOf(b) === g.indexOf(a) + 1)).toBe(true)
+      }
+    }
+  })
+  it('gives pairs new company in the next round', () => {
+    const two = pairsIn(ids(10).map((id, i) => ({ id, team: Math.floor(i / 2) })), 5)
+    const first = drawPairs(two, [], [], seeded(3))
+    const second = drawPairs(two, [], first, seeded(4))
+    expect(second[2]).not.toEqual(first[2])
+    const met = metBefore(first)
+    // Only the five pairs themselves meet again.
+    expect([...metBefore(second).keys()].filter((k) => met.has(k))).toHaveLength(5)
   })
   it('draws matches with each side kept apart', () => {
     const m = drawMatches(ids(16, 'a'), ids(16, 'b'), 'fourball', [], seeded())

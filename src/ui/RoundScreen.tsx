@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react'
 import { go } from '../nav'
-import { courseHandicap, holePar, holeSI, playingHandicap, strokesOnHole, teeFor } from '../engine/handicap'
+import { courseHandicap, holePar, holeSI, indexText, playingHandicap, strokesOnHole, teeFor } from '../engine/handicap'
 import { TeeSelect } from './TeeSelect'
 import { currentWolf, GAME_LABELS, hasMoney, oneBallShots, placeText, shotsIn, stablefordPoints, type GameResult } from '../engine/games'
 import { moneyTotals, roundResults, settle } from '../engine/settle'
@@ -440,7 +440,7 @@ function Scorecard({
                   </button>
                 )}
                 <div className="muted small">
-                  {teamOnly ? `${p.tee} tees` : `PH ${ph}`}
+                  {teamOnly ? `${p.tee} tees` : `PH ${indexText(ph)}`}
                   {!clipsOn && !teamOnly && ` · ${p.tee}`}
                   {v != null && v > 0 && ` · net ${v - strokes}`}
                 </div>
@@ -470,7 +470,7 @@ function Scorecard({
             <TeeSelect course={round.course} tee={meP.tee} gender={meP.gender} onChange={(tee, gender) => set(key.player(me), { ...meP, tee, gender })} />
           </div>
         )}
-        {at === 0 && <p className="muted small">Course handicap {courseHandicap(round.course, meP)} off {meP.tee}.</p>}
+        {at === 0 && <p className="muted small">Course handicap {indexText(courseHandicap(round.course, meP))} off {meP.tee}.</p>}
         {asked && needs.length > 0 && (
           <p className="needs" role="alert">
             Still to add on hole {h.n}: {needs.map((x) => x.label).join(', ')}.

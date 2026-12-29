@@ -28,7 +28,10 @@
   --display: Newsreader, Georgia, 'Times New Roman', serif;
   --top-pad: max(env(safe-area-inset-top), 20px);
   /* Where bars stick when scrolling. iPhones blur the strip just under the clock, so they stop a little below it. */
-  --stick: calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 16px));
+  --clock: calc(env(safe-area-inset-top) + min(env(safe-area-inset-top), 16px));
+  /* How far the keypad has pushed the page up, from clock.ts. */
+  --pushed: 0px;
+  --stick: calc(var(--clock) + var(--pushed));
   font-family: Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
@@ -258,8 +261,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0;
 .prow.edit .pidx { flex: 0 0 76px; }
 .pcard { background: var(--card); border-radius: 24px; padding: 14px; margin: 10px 0; display: flex; flex-direction: column; gap: 10px; }
 .pcard-top { display: flex; gap: 6px; align-items: center; }
-.pcard-row { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 8px; }
-.pcard-row.withgroup { grid-template-columns: 80px minmax(0, 1fr) 72px; }
+.pcard-row { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px; }
+.pcard-row.withgroup { grid-template-columns: 116px minmax(0, 1fr) 72px; }
 .pcard-row label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .pcard-row label span { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .pcard input, .pcard select { background-color: var(--bg); }
@@ -849,7 +852,7 @@ button.pod { cursor: pointer; }
 .tplayers button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 .tplayers button:disabled { cursor: default; }
 .tplayers button > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.pcard-row.addrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: end; }
+.pcard-row.addrow { grid-template-columns: 116px minmax(0, 1fr) auto; align-items: end; }
 .pcard-row.even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .addrow .primary { min-height: 48px; padding: 0 22px; border-radius: 16px; }
 .sheetback { position: fixed; inset: 0; z-index: 20; display: flex; align-items: flex-end; justify-content: center; background: rgba(23, 53, 42, 0.45); }
@@ -897,3 +900,12 @@ button.pod { cursor: pointer; }
 .prize .primary { min-height: 48px; padding: 0 16px; border-radius: 16px; }
 .prize .entered { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
 .prize .entered .link { min-height: 44px; }
+
+/* Handicap box, with a button for a plus handicap */
+.hcpin { position: relative; display: block; }
+.pcard-row label .hcpin { font-size: 16px; font-weight: 400; letter-spacing: 0; }
+.hcpin input { padding-left: 50px; padding-right: 8px; }
+.hcpin button { position: absolute; top: 5px; left: 5px; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 12px; background: var(--card-2); color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; }
+/* A finger-sized area without a bigger button. */
+.hcpin button::after { content: ''; position: absolute; inset: -5px; }
+.hcpin.on button { background: var(--accent); color: var(--accent-ink); }

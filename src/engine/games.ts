@@ -1,4 +1,4 @@
-import { holePar, holeSI, playingHandicap, strokesOnHole, courseHandicap, whsRound } from './handicap'
+import { holePar, holeSI, indexText, playingHandicap, strokesOnHole, courseHandicap, halfUp } from './handicap'
 import type { GameConfig, Player, Pots, Round } from './types'
 
 export interface Standing {
@@ -263,7 +263,7 @@ function stableford(r: Round, g: GameConfig): GameResult {
       thru++
     }
     pts[pid] = total
-    standings.push({ id: pid, label: name(r, pid), value: total, display: `${total}`, detail: `thru ${thru} · PH ${ph}` })
+    standings.push({ id: pid, label: name(r, pid), value: total, display: `${total}`, detail: `thru ${thru} · PH ${indexText(ph)}` })
   }
   if (g.pots) {
     const phs = Object.fromEntries(g.players.map((p) => [p, phFor(r, g, p)]))
@@ -545,7 +545,7 @@ export function scrambleHandicap(r: Round, team: string[]): number {
 
 /** Whole shots each team gets in a match with one ball a team: the higher handicap gets the difference. */
 export function oneBallShots(r: Round, g: GameConfig): [number, number] {
-  const [ha, hb] = g.teams!.map((t) => whsRound(oneBallHandicap(r, g, t)))
+  const [ha, hb] = g.teams!.map((t) => halfUp(oneBallHandicap(r, g, t)))
   return [Math.max(0, ha - hb), Math.max(0, hb - ha)]
 }
 

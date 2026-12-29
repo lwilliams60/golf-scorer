@@ -5,11 +5,13 @@ import { GROUP, placeSide, sideSize, type Format, type Places, type TPlayer } fr
 /**
  * Where everyone goes, by hand. Tap a waiting player to put them in the next free place, or tap two places to swap them.
  * In a cup, `format` is set and each side's players only fit that side's places.
+ * Partners in `pairs` sit side by side and move as one.
  */
 export function GroupBoard({
   players,
   teams,
   format,
+  pairs,
   places,
   onChange,
   starts,
@@ -19,6 +21,7 @@ export function GroupBoard({
   players: TPlayer[]
   teams: string[]
   format?: Format
+  pairs: string[][]
   places: Places
   onChange: (p: Places) => void
   /** Hole each group tees off on, or null when they all start on the 1st. */
@@ -30,21 +33,38 @@ export function GroupBoard({
   const byId = new Map(players.map((p) => [p.id, p]))
   const waiting = players.filter((p) => !places.includes(p.id))
   const fits = (p: TPlayer, i: number) => !format || p.team === placeSide(i, format)
-  const nextFree = (p: TPlayer) => places.findIndex((x, i) => x === null && fits(p, i))
+  const pairOf = (id: string | null) => pairs.find((x) => id !== null && x.includes(id))
+  /** First of the two places side by side that hold place i. */
+  const row = (i: number) => i - (i % 2)
+  const pairAt = (i: number) => {
+    const pair = pairOf(places[i])
+    return pair?.includes(places[row(i)] ?? '') && pair.includes(places[row(i) + 1] ?? '') ? pair : undefined
+  }
+  /** Partners who are both waiting go in together, so they are offered as one. */
+  const waitingPair = (id: string) => {
+    const pair = pairOf(id)
+    return pair?.every((x) => !places.includes(x)) ? pair : undefined
+  }
+  const nextFree = (p: TPlayer) => (waitingPair(p.id) ? places.findIndex((x, i) => i % 2 === 0 && x === null && places[i + 1] === null) : places.findIndex((x, i) => x === null && fits(p, i)))
+  const names = (ids: string[]) => ids.map((id) => byId.get(id)?.name).join(' & ')
   const at = picked !== null ? places[picked] : null
   const pickedPlayer = at ? byId.get(at) : undefined
 
   function put(p: TPlayer) {
     const i = picked !== null && fits(p, picked) ? picked : nextFree(p)
     if (i < 0) return
-    onChange(places.map((x, k) => (k === i ? p.id : x)))
+    const pair = waitingPair(p.id)
+    // One player taking a place from a pair sends both of them back to the waiting list.
+    const both = pair ?? pairAt(i)
+    onChange(places.map((x, k) => (pair && row(k) === row(i) ? pair[k % 2] : k === i ? p.id : both && row(k) === row(i) ? null : x)))
     setPicked(null)
   }
   function tap(i: number) {
     if (picked === null) return setPicked(i)
     if (picked !== i && (!format || placeSide(i, format) === placeSide(picked, format))) {
       const next = [...places]
-      ;[next[i], next[picked]] = [next[picked], next[i]]
+      if (row(i) !== row(picked) && (pairAt(i) || pairAt(picked))) for (const k of [0, 1]) [next[row(i) + k], next[row(picked) + k]] = [places[row(picked) + k], places[row(i) + k]]
+      else [next[i], next[picked]] = [next[picked], next[i]]
       onChange(next)
     }
     setPicked(null)
@@ -53,12 +73,13 @@ export function GroupBoard({
 
   const place = (i: number) => {
     const p = places[i] ? byId.get(places[i]) : undefined
+    const on = picked === i || (picked !== null && row(picked) === row(i) && pairAt(i) !== undefined)
     const other = picked !== null && format !== undefined && placeSide(i, format) !== placeSide(picked, format)
     return (
       <button
         key={i}
-        className={`place ${p ? '' : 'empty'} ${picked === i ? 'on' : ''} ${format ? `t${placeSide(i, format)}` : ''}`}
-        aria-pressed={picked === i}
+        className={`place ${p ? '' : 'empty'} ${on ? 'on' : ''} ${format ? `t${placeSide(i, format)}` : ''}`}
+        aria-pressed={on}
         aria-label={p ? undefined : `Empty place${format ? ` for ${teams[placeSide(i, format)]}` : ''} in group ${Math.floor(i / GROUP) + 1}`}
         disabled={other}
         onClick={() => tap(i)}
@@ -84,9 +105,9 @@ export function GroupBoard({
             Not in a group <span className="muted small">{waiting.length}</span>
           </h3>
           <div className="chips">
-            {waiting.map((p) => (
+            {waiting.filter((p) => (waitingPair(p.id)?.[0] ?? p.id) === p.id).map((p) => (
               <button key={p.id} className={`chip ${format && p.team !== null ? `side t${p.team}` : ''}`} disabled={!canTake(p)} onClick={() => put(p)}>
-                {p.name} <span className="muted small">{indexText(p.handicapIndex)}</span>
+                {names(waitingPair(p.id) ?? [p.id])} <span className="muted small">{(waitingPair(p.id) ?? [p.id]).map((id) => indexText(byId.get(id)!.handicapIndex)).join(' & ')}</span>
               </button>
             ))}
           </div>
@@ -132,12 +153,12 @@ export function GroupBoard({
       })}
       {picked !== null && (
         <div className="pickbar" role="status">
-          <span>{pickedPlayer ? `Tap someone to swap with ${pickedPlayer.name}` : 'Tap a player to put here'}</span>
+          <span>{pickedPlayer ? `Tap ${pairAt(picked) ? 'a pair' : 'someone'} to swap with ${names(pairAt(picked) ?? [pickedPlayer.id])}` : 'Tap a player to put here'}</span>
           {pickedPlayer && (
             <button
               className="link"
               onClick={() => {
-                onChange(places.map((x, i) => (i === picked ? null : x)))
+                onChange(places.map((x, i) => (i === picked || (pairAt(picked) && row(i) === row(picked)) ? null : x)))
                 setPicked(null)
               }}
             >
