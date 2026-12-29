@@ -909,3 +909,20 @@ button.pod { cursor: pointer; }
 /* A finger-sized area without a bigger button. */
 .hcpin button::after { content: ''; position: absolute; inset: -5px; }
 .hcpin.on button { background: var(--accent); color: var(--accent-ink); }
+
+/* Tournament setup and sharing */
+.teamsum { margin: 4px 0 0; }
+.nameteams { margin-top: 6px; }
+.nameteams summary { min-height: 44px; padding: 11px 0; color: var(--accent); cursor: pointer; }
+.invitecard .block { margin-top: 12px; }
+.codeline { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.codeline > span { display: grid; gap: 2px; }
+.codeline strong { font-size: 22px; letter-spacing: 0.12em; }
+.codeline .link { min-height: 44px; font-weight: 600; }
+.invitecard > p:last-child { margin: 10px 0 0; }
+.incount { margin: 14px 2px 4px; }
+.removes { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; padding-top: 0; }
+.removes > .link { min-height: 44px; text-align: left; color: var(--accent); }
+.removes > .link.bad { color: var(--danger); }
+.primary.danger { background: var(--danger); color: #fff; }
+.invitecard + .card { margin-top: 12px; }

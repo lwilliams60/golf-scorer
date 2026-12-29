@@ -1,17 +1,18 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { go } from '../nav'
 import { missingScores } from '../engine/finish'
-import { cupBoard, formatLabel, leaderboard, matchLines, points, type CupBoard, type TRound } from '../engine/tournament'
+import { cupBoard, displaced, formatLabel, leaderboard, matchLines, playerLimit, points, type CupBoard, type TRound } from '../engine/tournament'
 import type { Clip, Round } from '../engine/types'
 import { hiddenKey } from '../store/history'
 import { forgetTournament, myPlayerIn, setMyPlayerIn, type Profile } from '../store/profile'
 import { key, writeMany, type StoredPlayer } from '../store/round'
-import { currentRound, datesText, dayText, hasStarted, tkey, useRounds, useTournament, type Tournament } from '../store/tournament'
+import { currentRound, datesText, deleteTournament, dayText, hasStarted, tkey, useRounds, useTournament, type Tournament } from '../store/tournament'
 import { ClipViewer } from './ClipViewer'
 import { MatchRows } from './MatchRows'
 import { PrizeRows } from './Prizes'
 import { PlayerCard } from './PlayerCard'
 import { TournamentForm } from './TournamentForm'
+import { InviteButton, InviteCard } from './TournamentInvite'
 import { TournamentPlayers } from './TournamentPlayers'
 import { TournamentRound } from './TournamentRound'
 
@@ -19,13 +20,14 @@ type View = { at: 'scores' } | { at: 'players' } | { at: 'details' } | { at: 'ro
 
 /** One page for the whole tournament: the live score, every round, and the players. */
 export function TournamentScreen({ code, profile }: { code: string; profile: Profile }) {
-  const { tournament: t, status, pending } = useTournament(code)
+  const { tournament: t, deleted, status, pending } = useTournament(code)
   const rounds = useRounds(t?.rounds.map((r) => r.code) ?? [])
   const [view, setViewState] = useState<View>({ at: 'scores' })
-  const [copied, setCopied] = useState(false)
-  const [leaving, setLeaving] = useState(false)
   const [clips, setClips] = useState<{ ids: string[]; first: string } | null>(null)
   const me = myPlayerIn(code)
+  useEffect(() => {
+    if (deleted) forgetTournament(code)
+  }, [deleted, code])
   const setView = (v: View) => {
     setViewState(v)
     window.scrollTo({ top: 0 })
@@ -35,14 +37,14 @@ export function TournamentScreen({ code, profile }: { code: string; profile: Pro
     const waiting = !t && status === 'loading'
     return (
       <div className="screen">
-        <Head title={t?.setup.name ?? (waiting ? 'Loading…' : status === 'offline' ? 'No signal' : 'Tournament not found')} />
+        <Head title={t?.setup.name ?? (waiting ? 'Loading…' : deleted ? 'Tournament deleted' : status === 'offline' ? 'No signal' : 'Tournament not found')} />
         <main className="pad">
           {t ? (
             <button className="primary block" onClick={() => go(`join/${code}`)}>
               Join this tournament
             </button>
           ) : (
-            !waiting && <p>{status === 'offline' ? "This tournament isn't saved on this phone yet. It will open by itself when your signal returns." : 'Check the code and try again.'}</p>
+            !waiting && <p>{deleted ? 'The organiser has deleted this tournament. Any round you have scores in is still in your rounds.' : status === 'offline' ? "This tournament isn't saved on this phone yet. It will open by itself when your signal returns." : 'Check the code and try again.'}</p>
           )}
         </main>
       </div>
@@ -54,11 +56,15 @@ export function TournamentScreen({ code, profile }: { code: string; profile: Pro
     return (
       <TournamentForm
         setup={t.setup}
+        inIt={t.players.length}
+        locked={t.rounds.length > 0}
         title="Tournament details"
         action="Save changes"
         onBack={() => setView({ at: 'players' })}
         onSave={async (s) => {
-          await writeMany(code, { [tkey.setup]: { ...t.setup, ...s } })
+          const next = { ...t.setup, ...s }
+          const out = t.rounds.length ? [] : displaced(next, t.players)
+          await writeMany(code, { [tkey.setup]: next, ...Object.fromEntries(out.map((p) => [tkey.player(p.id), { ...p, team: null }])) })
           setView({ at: 'players' })
         }}
       />
@@ -69,21 +75,6 @@ export function TournamentScreen({ code, profile }: { code: string; profile: Pro
     return <TournamentRound t={t} before={tr && { tr, round: rounds[tr.code] ?? null }} lastCourse={(last && rounds[last.code]?.course) ?? undefined} onDone={() => setView({ at: 'scores' })} />
   }
   const card = view.at === 'card' ? rounds[view.code] : null
-
-  async function share() {
-    const url = `${location.origin}${location.pathname}#join/${code}`
-    const text = `Join "${t!.setup.name}" with code ${code}: ${url}`
-    try {
-      if (navigator.share) await navigator.share({ title: t!.setup.name, text, url })
-      else {
-        await navigator.clipboard.writeText(text)
-        setCopied(true)
-        setTimeout(() => setCopied(false), 2500)
-      }
-    } catch {
-      /* cancelled */
-    }
-  }
 
   /** The scorecard is an ordinary round. Make sure this phone knows who it is there. */
   async function openCard(tr: TRound) {
@@ -101,13 +92,7 @@ export function TournamentScreen({ code, profile }: { code: string; profile: Pro
     <div className="screen">
       <Head title={t.setup.name} sub={[KIND_TEXT[t.setup.kind], datesText(t)].filter(Boolean).join(' · ')} pending={pending} />
       <div className="rlinks">
-        <button className="invite-btn" onClick={share} aria-label={`Invite players to join with code ${code}`}>
-          {copied ? 'Invite link copied' : (
-            <>
-              + Invite · <span className="invite-code">{code}</span>
-            </>
-          )}
-        </button>
+        <InviteButton t={t} />
       </div>
       <div className="rtabs">
         <nav className="tabs">
@@ -139,19 +124,70 @@ export function TournamentScreen({ code, profile }: { code: string; profile: Pro
       {view.at === 'players' && (
         <main className="pad">
           <TournamentPlayers t={t} me={me} rounds={rounds} organiser={organiser} onEditDetails={() => setView({ at: 'details' })} />
-          <button
-            className="link"
-            style={{ display: 'block' }}
-            onClick={async () => {
-              if (!leaving) return setLeaving(true)
-              forgetTournament(code)
-              await writeMany(code, { [hiddenKey(profile.id)]: true })
-              go('')
-            }}
-          >
-            {leaving ? `Tap again to take it off your list. Code ${code} brings it back.` : 'Take off my list'}
-          </button>
         </main>
+      )}
+      {(view.at === 'scores' || view.at === 'players') && <Remove t={t} rounds={rounds} organiser={organiser} profile={profile} />}
+    </div>
+  )
+}
+
+/** Taking a tournament off your own list, and for the organiser, deleting it for everyone. */
+function Remove({ t, rounds, organiser, profile }: { t: Tournament; rounds: Record<string, Round | null>; organiser: boolean; profile: Profile }) {
+  const [leaving, setLeaving] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const others = t.players.length - 1
+  const scored = t.rounds.some((r) => hasStarted(rounds[r.code]))
+  return (
+    <div className="pad removes">
+      <button
+        className="link"
+        onClick={async () => {
+          if (!leaving) return setLeaving(true)
+          forgetTournament(t.code)
+          await writeMany(t.code, { [hiddenKey(profile.id)]: true })
+          go('')
+        }}
+      >
+        {leaving ? `Tap again to take it off your list. Code ${t.code} brings it back.` : 'Take off my list'}
+      </button>
+      {organiser && (
+        <button className="link bad" onClick={() => setAsking(true)}>
+          Delete tournament
+        </button>
+      )}
+      {asking && (
+        <div className="sheetback" onClick={() => !busy && setAsking(false)}>
+          <div className="editsheet" role="dialog" aria-label="Delete tournament" onClick={(e) => e.stopPropagation()}>
+            <h2>Delete {t.setup.name}?</h2>
+            <p>
+              {others > 0 ? `It goes for you and the ${others === 1 ? 'other player' : `${others} other players`}, and can't be brought back.` : "It can't be brought back."}
+              {scored && ' Rounds with scores stay in each player\'s own rounds and stats.'}
+            </p>
+            {failed && <p className="warn small">Couldn't reach the server, so nothing was deleted. Try again when you have a signal.</p>}
+            <button
+              className="primary block danger"
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true)
+                setFailed(false)
+                try {
+                  await deleteTournament(t, rounds)
+                  go('')
+                } catch {
+                  setFailed(true)
+                  setBusy(false)
+                }
+              }}
+            >
+              {busy ? 'Deleting…' : 'Delete tournament'}
+            </button>
+            <button className="secondary block" style={{ marginTop: 10 }} disabled={busy} onClick={() => setAsking(false)}>
+              Keep it
+            </button>
+          </div>
+        </div>
       )}
     </div>
   )
@@ -213,17 +249,19 @@ function Scores({
   const order = [...t.rounds.slice(at), ...t.rounds.slice(0, at).reverse()]
   const name = (id: string) => t.players.find((p) => p.id === id)?.name ?? '?'
   const noTeams = t.setup.teams.length > 0 && t.players.some((p) => p.team === null)
+  const room = t.players.length < playerLimit(t.setup)
 
   return (
     <>
       {cup && t.rounds.length > 0 && <Hero t={t} board={board} />}
       {!cup && t.rounds.length > 0 && <Table t={t} rounds={rounds} me={me} onPlayer={onPlayer} />}
+      {t.rounds.length === 0 && organiser && room && <InviteCard t={t} />}
       {t.rounds.length === 0 && (
         <section className="card">
           <h2 className="ct">{organiser ? 'Get it ready' : 'Nearly ready'}</h2>
           {organiser ? (
             <ol className="steps">
-              <li className={t.players.length > 1 ? 'done' : ''}>Add everyone, or send the invite and they add themselves.</li>
+              <li className={t.players.length > 1 ? 'done' : ''}>Share the link so players add themselves, or add them yourself.</li>
               {t.setup.teams.length > 0 && <li className={t.players.length > 1 && !noTeams ? 'done' : ''}>Choose the teams, or randomise them.</li>}
               <li>Add the first round.</li>
             </ol>
@@ -231,8 +269,8 @@ function Scores({
             <p className="muted">The organiser hasn't added a round yet. It will show here when they do.</p>
           )}
           {organiser && (t.players.length < 2 || noTeams) && (
-            <button className="primary block" onClick={onPlayers}>
-              {t.players.length < 2 ? 'Add players' : 'Choose teams'}
+            <button className="secondary block" onClick={onPlayers}>
+              {t.players.length < 2 ? 'Add players myself' : 'Choose teams'}
             </button>
           )}
         </section>

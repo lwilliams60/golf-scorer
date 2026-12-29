@@ -12,7 +12,7 @@ vi.stubGlobal('localStorage', {
 vi.stubGlobal('window', { dispatchEvent: () => true })
 const { localBackend } = await import('./backend')
 const { assemble, write } = await import('./round')
-const { assembleTournament, createTournament, currentRound, removeRound, savePlayer, saveRound } = await import('./tournament')
+const { assembleTournament, createTournament, currentRound, deleteTournament, removeRound, savePlayer, saveRound } = await import('./tournament')
 
 const course: Course = { id: 'nc', ...courseJson } as Course
 const mk = (id: string, team: number): TPlayer => ({ id, name: id, handicapIndex: 10, gender: 'm', team, joined: 0 })
@@ -66,6 +66,25 @@ describe('tournament rounds', () => {
     await removeRound(await get(code), tr)
     expect((await get(code)).rounds).toEqual([])
     expect(await roundOf(tr.code)).toBeNull()
+  })
+  it('deletes a tournament, keeping only the rounds with scores', async () => {
+    const { code, plan, tr } = await cup()
+    const played = await saveRound(await get(code), plan)
+    await write(played.code, 's|a1|9', 4)
+    await deleteTournament(await get(code), {})
+    expect(assembleTournament(code, (await localBackend.load(code))!)).toBeNull()
+    expect(await roundOf(tr.code)).toBeNull()
+    const kept = (await roundOf(played.code))!
+    expect(kept.scores.a1[9]).toBe(4)
+    expect(kept.tournament).toBeUndefined()
+  })
+  it('deletes nothing when the server cannot be reached', async () => {
+    const { code, tr } = await cup()
+    const t = await get(code)
+    vi.spyOn(localBackend, 'load').mockRejectedValueOnce(new Error('no signal'))
+    await expect(deleteTournament(t, {})).rejects.toThrow()
+    expect((await get(code)).rounds).toEqual([tr])
+    expect(await roundOf(tr.code)).not.toBeNull()
   })
   it('shows the next round that is not finished', async () => {
     const r = (id: string, date: string) => ({ id, code: id, date, courseName: '', groups: [], created: 0 })

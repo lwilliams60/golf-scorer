@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { indexText, parseIndex } from '../engine/handicap'
-import { drawTeams, MAX_PLAYERS, type TPlayer } from '../engine/tournament'
+import { drawTeams, playerLimit, teamFull, type TPlayer } from '../engine/tournament'
 import { HandicapInput } from './HandicapInput'
 import type { Gender, Round } from '../engine/types'
 import { writeMany } from '../store/round'
+import { InviteCard } from './TournamentInvite'
 import { newTPlayer, savePlayer, tkey, type Tournament } from '../store/tournament'
 
 /** Everyone in the tournament, by team. The organiser adds players and puts them in teams, by hand or at random. */
@@ -25,9 +26,20 @@ export function TournamentPlayers({ t, me, rounds, organiser, onEditDetails }: {
     await writeMany(t.code, Object.fromEntries(t.players.map((p) => [tkey.player(p.id), { ...p, team: drawn[p.id] }])))
   }
 
+  const limit = playerLimit(t.setup)
+
   return (
     <>
-      {organiser && t.players.length < MAX_PLAYERS && <AddPlayer onAdd={(name, index, gender) => save(newTPlayer(name, index, gender, null, Date.now()))} />}
+      {organiser && t.players.length < limit && t.rounds.length > 0 && <InviteCard t={t} />}
+      {organiser && (
+        <p className="incount" role="status">
+          <strong>
+            {t.players.length} of {limit}
+          </strong>{' '}
+          players in{t.players.length >= limit && (t.setup.limit ? '. To add more, change the number of players below.' : ', which is the most.')}
+        </p>
+      )}
+      {organiser && t.players.length < limit && <AddPlayer onAdd={(name, index, gender) => save(newTPlayer(name, index, gender, null, Date.now()))} />}
       {organiser && teams.length > 0 && !locked && (
         <div className="drawbar">
           <button className="secondary" disabled={t.players.length < teams.length} onClick={drawAll}>
@@ -65,6 +77,7 @@ export function TournamentPlayers({ t, me, rounds, organiser, onEditDetails }: {
           key={editing}
           p={t.players.find((p) => p.id === editing)!}
           teams={teams}
+          full={teams.map((_, k) => teamFull(t.setup, t.players.filter((x) => x.id !== editing), k))}
           fixed={locked && inRound.has(editing)}
           canRemove={!inRound.has(editing) && editing !== t.setup.createdBy}
           onSave={async (p) => {
@@ -80,7 +93,7 @@ export function TournamentPlayers({ t, me, rounds, organiser, onEditDetails }: {
       )}
       {organiser && (
         <button className="link" onClick={onEditDetails}>
-          Change the name{teams.length ? ' or teams' : ''} ›
+          Change the name{t.setup.size ? ', players or teams' : teams.length ? ' or teams' : ''} ›
         </button>
       )}
     </>
@@ -146,6 +159,7 @@ function AddPlayer({ onAdd }: { onAdd: (name: string, index: number, gender: Gen
 function EditPlayer({
   p,
   teams,
+  full,
   fixed,
   canRemove,
   onSave,
@@ -154,6 +168,8 @@ function EditPlayer({
 }: {
   p: TPlayer
   teams: string[]
+  /** Teams with no room left. */
+  full: boolean[]
   fixed: boolean
   canRemove: boolean
   onSave: (p: TPlayer) => void
@@ -185,8 +201,9 @@ function EditPlayer({
             <select value={team ?? ''} disabled={fixed} onChange={(e) => setTeam(e.target.value === '' ? null : Number(e.target.value))}>
               <option value="">Not in a team yet</option>
               {teams.map((label, k) => (
-                <option key={k} value={k}>
+                <option key={k} value={k} disabled={full[k]}>
                   {label}
+                  {full[k] ? ' (full)' : ''}
                 </option>
               ))}
             </select>

@@ -3,8 +3,8 @@ import courseJson from '../data/newbury-and-crookham.json'
 import { canOpen, holeNeeds } from './finish'
 import { scoreGame } from './games'
 import {
-  cupBoard, drawGroups, drawMatches, drawPairs, drawTeams, groupSizes, leaderboard, matchPlaces, matchLines, metBefore, pairOff, pairsIn, placedGroups, placedMatches, placeSide, points, reorder, roundGames, shotgun,
-  type Format, type Match, type TournamentSetup, type TPlayer, type TRound,
+  cupBoard, displaced, drawGroups, drawMatches, drawPairs, drawTeams, groupSizes, leaderboard, matchPlaces, matchLines, metBefore, pairOff, pairsIn, placedGroups, placedMatches, placeSide, points, reorder, roundGames, shotgun,
+  teamFull, type Format, type Match, type TournamentSetup, type TPlayer, type TRound,
 } from './tournament'
 import type { Course, Round } from './types'
 
@@ -151,6 +151,22 @@ describe('draws', () => {
       const avg = Array.from({ length: teams }, (_, k) => players.filter((p) => t[p.id] === k)).map((m) => m.reduce((s, p) => s + p.handicapIndex, 0) / m.length)
       expect(Math.max(...avg) - Math.min(...avg)).toBeLessThan(teams === 8 ? 5 : 1.5)
     }
+  })
+  it('never overfills a team, however many have joined', () => {
+    for (const size of [2, 3, 4])
+      for (const limit of [size + 1, 10, 13, 32])
+        for (let n = 1; n <= limit; n++) {
+          const teams = Math.ceil(limit / size)
+          const t = drawTeams(ids(n).map((id, i) => ({ id, handicapIndex: i })), teams, seeded(n))
+          for (let k = 0; k < teams; k++) expect(Object.values(t).filter((x) => x === k).length).toBeLessThanOrEqual(size)
+        }
+  })
+  it('knows a full team, and who has no place when the teams change', () => {
+    const ps = [mk('a', 0), mk('b', 0), mk('c', 0), mk('d', 1), mk('e', 2), mk('f', null)]
+    expect([0, 1].map((k) => teamFull({ size: 2 }, ps, k))).toEqual([true, false])
+    expect(teamFull({}, ps, 0)).toBe(false)
+    expect(displaced({ size: 2, teams: ['A', 'B'] }, ps).map((p) => p.id)).toEqual(['c', 'e'])
+    expect(displaced({ teams: ['A', 'B', 'C'] }, ps)).toEqual([])
   })
   it('puts everyone in a group of two to four', () => {
     expect([4, 5, 7, 9, 32].map(groupSizes)).toEqual([[4], [2, 3], [3, 4], [3, 3, 3], Array(8).fill(4)])

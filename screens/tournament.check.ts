@@ -5,7 +5,7 @@ const APP = 'http://localhost:4301/'
 const NAMES = 'Jordan Sam Grace Priya Ben Tom Alex Nina Omar Kate Leo Maya Finn Ruby Jack Ella Noah Isla Owen Zara Adam Lucy Ravi Beth Carl Dana Evan Gina Hugo Iris Joel'.split(' ')
 
 /** A new player starts a tournament and adds everyone. */
-async function start(pair: Pair, type: RegExp, players: number) {
+async function start(pair: Pair, type: RegExp, players: number, teamSize?: string) {
   // Both copies have to draw the same groups to be compared.
   await pair.both((p) =>
     p.addInitScript(() => {
@@ -23,6 +23,10 @@ async function start(pair: Pair, type: RegExp, players: number) {
     await p.getByRole('button', { name: /^Tournament/ }).click()
     await p.getByLabel('Tournament name').fill('Algarve Cup')
     await p.getByRole('radio', { name: type }).click()
+    if (!teamSize) return
+    await expect(p.getByRole('button', { name: 'Create tournament' })).toBeDisabled()
+    await p.getByLabel('How many players?').fill(String(players))
+    await p.getByRole('button', { name: teamSize, exact: true }).click()
   })
   await pair.check('New tournament')
   await pair.both(async (p) => {
@@ -31,7 +35,7 @@ async function start(pair: Pair, type: RegExp, players: number) {
   })
   await pair.check('Empty tournament')
   await pair.both(async (p) => {
-    await p.getByRole('button', { name: 'Add players' }).click()
+    await p.getByRole('button', { name: 'Add players myself' }).click()
     for (const [i, name] of NAMES.slice(0, players - 1).entries()) {
       await p.getByLabel("Player's name").fill(name)
       await p.getByPlaceholder('14.2').fill(String(((i * 7) % 27) + 1))
@@ -195,19 +199,15 @@ test('teams and singles', async ({ pair }) => {
     await p.getByRole('button', { name: 'Overall' }).waitFor()
   })
   await pair.check('Singles leaderboard')
-  await pair.both(async (p) => {
-    await p.goto(`${APP}#newtournament`)
-    await p.getByRole('radio', { name: /^Teams/ }).click()
-    await p.getByRole('button', { name: '+ Add team' }).click()
-  })
-  await pair.check('New team tournament')
 })
 
 test('pairs stay together', async ({ pair }) => {
-  await start(pair, /^Teams/, 8)
+  await start(pair, /^Teams/, 8, '2')
   const couples = (p: Page) => p.locator('.fourplaces').evaluateAll((gs) => gs.flatMap((g) => [0, 2].map((k) => [...g.querySelectorAll('.place')].slice(k, k + 2).map((e) => e.querySelector('.nm')?.textContent ?? '').sort().join(' & '))).sort())
+  // Eight in, so there's no room for a ninth.
+  await pair.both((p) => expect(p.getByLabel("Player's name")).toHaveCount(0))
+  await pair.check('Everyone is in')
   await pair.both(async (p) => {
-    // Eight players in the four teams.
     await p.getByRole('button', { name: 'Randomise teams' }).click()
     await expect(p.locator('.grp h3').first()).toHaveText('Team 1 2')
     const teams = await p.locator('.grp').evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll('li button span:first-child')].map((e) => e.textContent).sort().join(' & ')).filter(Boolean).sort())
@@ -232,4 +232,60 @@ test('pairs stay together', async ({ pair }) => {
     expect(await couples(p)).toEqual(teams)
   })
   await pair.check('Groups for pairs')
+})
+
+test('joining, changing and deleting a team tournament', async ({ pair }) => {
+  await start(pair, /^Teams/, 3, '2')
+  const links = await pair.both(async (p) => {
+    // Three players leave one place short in the second team. Make room for one more.
+    await p.getByRole('button', { name: /^Change the name, players or teams/ }).click()
+    await expect(p.getByText('2 teams of 2')).toBeVisible()
+    await p.getByLabel('How many players?').fill('2')
+    await expect(p.getByText('3 players are already in.')).toBeVisible()
+    await expect(p.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    await p.getByLabel('How many players?').fill('4')
+    await p.getByRole('button', { name: 'Save changes' }).click()
+    await expect(p.getByText('3 of 4 players in')).toBeVisible()
+    return p.url().replace('#tournament/', '#join/')
+  })
+  // Someone else opens the link on this phone.
+  const as = (p: Page, name: string) => p.evaluate((n) => localStorage.setItem('golf:profile', JSON.stringify({ id: n, name: n, handicapIndex: 9, gender: 'm' })), name)
+  await pair.both(async (p) => {
+    const link = links[p === pair.phone ? 0 : 1]
+    await as(p, 'Olivia')
+    await p.goto('about:blank')
+    await p.goto(link)
+    await expect(p.getByText('3 of 4 players')).toBeVisible()
+  })
+  await pair.check('Join a team')
+  await pair.both(async (p) => {
+    const link = links[p === pair.phone ? 0 : 1]
+    await p.getByRole('button', { name: /^Join as Olivia/ }).click()
+    await p.getByText('Nearly ready').waitFor()
+    // Only the organiser can delete it.
+    await expect(p.getByRole('button', { name: 'Delete tournament' })).toHaveCount(0)
+    await as(p, 'Peter')
+    await p.goto('about:blank')
+    await p.goto(link)
+    await expect(p.getByText('This tournament is full')).toBeVisible()
+    await expect(p.getByRole('button', { name: /^Join as/ })).toHaveCount(0)
+    // Back to the organiser.
+    const code = link.split('/').pop()!
+    await p.evaluate((c) => {
+      const all = JSON.parse(localStorage.getItem(`golf:round:${c}`)!)
+      localStorage.setItem(`golf:me:${c}`, JSON.stringify(all.event.createdBy))
+    }, code)
+    await p.goto('about:blank')
+    await p.goto(link.replace('#join/', '#tournament/'))
+    await p.getByRole('button', { name: 'Delete tournament' }).click()
+    await expect(p.getByRole('dialog')).toContainText('3 other players')
+  })
+  await pair.check('Delete tournament')
+  await pair.both(async (p) => {
+    await p.getByRole('dialog').getByRole('button', { name: 'Delete tournament' }).click()
+    await p.getByRole('button', { name: 'New round' }).waitFor()
+    await expect(p.getByText('Algarve Cup')).toHaveCount(0)
+    await p.goto(links[p === pair.phone ? 0 : 1].replace('#join/', '#tournament/'))
+    await expect(p.getByText('Tournament deleted')).toBeVisible()
+  })
 })

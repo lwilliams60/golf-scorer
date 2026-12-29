@@ -28,6 +28,9 @@ export interface TournamentSetup {
   kind: TournamentKind
   /** Team names. Empty for singles. */
   teams: string[]
+  /** Teams: how many play in the event and how many make a team. Not set in tournaments made before this was asked for. */
+  limit?: number
+  size?: number
   /** Teams: how many scores count on each hole. */
   counting?: number
   /** Singles: what the leaderboard adds up. */
@@ -44,6 +47,17 @@ export interface TPlayer {
   team: number | null
   profileId?: string
   joined: number
+}
+
+/** Most players a tournament takes. */
+export const playerLimit = (setup: Pick<TournamentSetup, 'limit'>) => setup.limit ?? MAX_PLAYERS
+
+/** True when a team has all its players. */
+export const teamFull = (setup: Pick<TournamentSetup, 'size'>, players: Pick<TPlayer, 'team'>[], team: number) => players.filter((p) => p.team === team).length >= (setup.size ?? Infinity)
+
+/** Players without a place once the teams have changed, because their team has gone or is now too big. */
+export function displaced<T extends Pick<TPlayer, 'team'>>(setup: Pick<TournamentSetup, 'size' | 'teams'>, players: T[]): T[] {
+  return players.filter((p, i) => p.team !== null && (p.team >= setup.teams.length || teamFull(setup, players.slice(0, i), p.team)))
 }
 
 /** Side `a` is always the first team and side `b` the second. */
