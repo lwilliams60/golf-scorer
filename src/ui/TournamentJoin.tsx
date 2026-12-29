@@ -1,17 +1,20 @@
 import { useState } from 'react'
 import { go } from '../nav'
 import { indexText } from '../engine/handicap'
-import { MAX_PLAYERS, type TPlayer } from '../engine/tournament'
+import { playerLimit, teamFull, type TPlayer } from '../engine/tournament'
 import type { Round } from '../engine/types'
 import { backend } from '../store/backend'
 import { setMyPlayerInTournament, type Profile } from '../store/profile'
 import { assemble } from '../store/round'
-import { newTPlayer, savePlayer, type Tournament } from '../store/tournament'
+import { assembleTournament, newTPlayer, savePlayer, type Tournament } from '../store/tournament'
 
 /** Joining with a tournament's code: find your name if the organiser added you, or add yourself. */
-export function TournamentJoin({ t, profile }: { t: Tournament; profile: Profile }) {
+export function TournamentJoin({ t: found, profile }: { t: Tournament; profile: Profile }) {
+  const [t, setT] = useState(found)
   const [team, setTeam] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
+  /** The team they chose filled up first. */
+  const [taken, setTaken] = useState(false)
   const mine = t.players.find((p) => p.profileId === profile.id)
   const open = t.players.filter((p) => !p.profileId)
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
@@ -33,11 +36,28 @@ export function TournamentJoin({ t, profile }: { t: Tournament; profile: Profile
     go(`tournament/${t.code}`)
   }
 
+  async function add() {
+    setBusy(true)
+    // Others may have joined since this was opened, so look again before taking a place.
+    const e = await backend.load(t.code).catch(() => null)
+    const now = (e && assembleTournament(t.code, e)) ?? t
+    const teamGone = team !== null && teamFull(now.setup, now.players, team)
+    if (now.players.length >= playerLimit(now.setup) || teamGone) {
+      setT(now)
+      if (teamGone) setTeam(null)
+      setTaken(teamGone)
+      setBusy(false)
+      return
+    }
+    await enter(newTPlayer(profile.name, profile.handicapIndex, profile.gender, team, Date.now()))
+  }
+  const membersOf = (k: number) => t.players.filter((p) => p.team === k).map((p) => p.name)
+
   return (
     <>
       <h2>{t.setup.name}</h2>
       <p className="muted">
-        {t.players.length} {t.players.length === 1 ? 'player' : 'players'}
+        {t.setup.limit ? `${t.players.length} of ${t.setup.limit} players` : `${t.players.length} ${t.players.length === 1 ? 'player' : 'players'}`}
         {t.setup.teams.length > 0 && ` · ${t.setup.teams.length <= 4 ? t.setup.teams.join(', ') : `${t.setup.teams.length} teams`}`}
       </p>
       {mine ? (
@@ -48,8 +68,8 @@ export function TournamentJoin({ t, profile }: { t: Tournament; profile: Profile
         <button className="primary block" disabled={busy} onClick={() => enter(likely)}>
           I'm {likely.name}. Join ›
         </button>
-      ) : t.players.length >= MAX_PLAYERS ? (
-        <p className="warn">This tournament is full, with {MAX_PLAYERS} players. If you see your name below, tap it.</p>
+      ) : t.players.length >= playerLimit(t.setup) ? (
+        <p className="warn">This tournament is full, with {t.players.length} players.{others.length > 0 ? ' If you see your name below, tap it.' : ' Ask the organiser to make room.'}</p>
       ) : (
         <>
           {t.setup.teams.length > 0 && (
@@ -58,14 +78,17 @@ export function TournamentJoin({ t, profile }: { t: Tournament; profile: Profile
               <select value={team ?? ''} onChange={(e) => setTeam(e.target.value === '' ? null : Number(e.target.value))}>
                 <option value="">The organiser will choose</option>
                 {t.setup.teams.map((label, k) => (
-                  <option key={k} value={k}>
+                  <option key={k} value={k} disabled={teamFull(t.setup, t.players, k)}>
                     {label}
+                    {t.setup.size && membersOf(k).length ? ` · ${membersOf(k).join(', ')}` : ''}
+                    {teamFull(t.setup, t.players, k) ? ' (full)' : ''}
                   </option>
                 ))}
               </select>
+              {taken && <span className="warn small">That team has just filled up. Choose another.</span>}
             </label>
           )}
-          <button className="primary block" disabled={busy} onClick={() => enter(newTPlayer(profile.name, profile.handicapIndex, profile.gender, team, Date.now()))}>
+          <button className="primary block" disabled={busy} onClick={add}>
             {busy ? 'Joining…' : `Join as ${profile.name} · hcp ${indexText(profile.handicapIndex)}`}
           </button>
         </>

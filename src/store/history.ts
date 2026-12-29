@@ -1,7 +1,7 @@
-import { backend, localBackend } from './backend'
+import { backend, keepCopy, localBackend } from './backend'
 import { assemble, write, type StoredPlayer } from './round'
 import { TOURNAMENT_HEAD } from './tournament'
-import { myPlayerIn, myTournaments, recentRounds, removeRecent, setMyPlayerInTournament, type Profile } from './profile'
+import { forgetTournament, myPlayerIn, myTournaments, recentRounds, removeRecent, setMyPlayerInTournament, type Profile } from './profile'
 import { playingHandicap } from '../engine/handicap'
 import { stablefordPoints } from '../engine/games'
 import { moneyTotals, roundResults } from '../engine/settle'
@@ -95,6 +95,12 @@ async function loadOne(code: string, profile: Profile): Promise<MyRound | null> 
     // A tournament joined on another phone: list it here too.
     const mine = Object.entries(e).find(([k, v]) => k.startsWith('p|') && (v as StoredPlayer | null)?.profileId === profile.id)
     if (mine && !myTournaments().includes(code)) setMyPlayerInTournament(code, mine[0].slice(2))
+    return null
+  }
+  if (e?.[TOURNAMENT_HEAD] === null) {
+    // The organiser deleted it, so take it off this phone's list as well.
+    keepCopy(code, { [TOURNAMENT_HEAD]: null })
+    forgetTournament(code)
     return null
   }
   const round = e ? assemble(code, e) : null

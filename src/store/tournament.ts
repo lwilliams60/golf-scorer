@@ -3,7 +3,8 @@ import { roundGames, type TGroup, type TournamentSetup, type TPlayer, type TRoun
 import { teeFor } from '../engine/handicap'
 import type { Course, Gender, Prizes, Round } from '../engine/types'
 import { today } from '../today'
-import type { Entries } from './backend'
+import { backend, type Entries } from './backend'
+import { forgetTournament } from './profile'
 import { assemble, follow, key, newCode, newId, useEntries, writeMany, type Setup, type StoredPlayer } from './round'
 
 /**
@@ -41,7 +42,7 @@ export function assembleTournament(code: string, e: Entries): Tournament | null 
 export function useTournament(code: string) {
   const { entries, ...rest } = useEntries(code, tkey.setup)
   const tournament = useMemo(() => (entries ? assembleTournament(code, entries) : null), [code, entries])
-  return { tournament, ...rest }
+  return { tournament, deleted: entries?.[tkey.setup] === null, ...rest }
 }
 
 /** Follows every round of a tournament live. */
@@ -132,6 +133,27 @@ export function mostUsedTee(round: Round): string {
 
 export async function removeRound(t: Tournament, tr: TRound) {
   await Promise.all([writeMany(t.code, { [tkey.round(tr.id)]: null }), writeMany(tr.code, { [key.setup]: null })])
+}
+
+/**
+ * Deletes a tournament for everyone in it. Rounds nobody has scored go with it. A round with scores becomes an ordinary
+ * round, so it stays in the players' own rounds and stats. Reads the server first, and fails without a signal, so scores
+ * this phone hasn't seen yet are never lost.
+ */
+export async function deleteTournament(t: Tournament, rounds: Record<string, Round | null>) {
+  const plan = await Promise.all(
+    t.rounds.map(async ({ code }) => {
+      const e = await backend.load(code)
+      const setup = e?.[key.setup] as Setup | undefined
+      if (!setup) return null
+      const scored = hasStarted(assemble(code, e!)) || hasStarted(rounds[code])
+      const alone = { ...setup }
+      delete alone.tournament
+      return { code, setup: scored ? alone : null }
+    }),
+  )
+  await Promise.all([...plan.flatMap((r) => (r ? [writeMany(r.code, { [key.setup]: r.setup })] : [])), writeMany(t.code, { [tkey.setup]: null })])
+  forgetTournament(t.code)
 }
 
 /**
